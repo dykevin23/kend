@@ -1314,14 +1314,51 @@ export type Database = {
           },
         ]
       }
+      phone_verifications: {
+        Row: {
+          attempts: number
+          code: string
+          consumed: boolean
+          created_at: string
+          expires_at: string
+          id: string
+          phone: string
+          purpose: string
+        }
+        Insert: {
+          attempts?: number
+          code: string
+          consumed?: boolean
+          created_at?: string
+          expires_at: string
+          id?: string
+          phone: string
+          purpose: string
+        }
+        Update: {
+          attempts?: number
+          code?: string
+          consumed?: boolean
+          created_at?: string
+          expires_at?: string
+          id?: string
+          phone?: string
+          purpose?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar: string | null
+          birth_date: string | null
           comment: string | null
           created_at: string
+          gender: string | null
           introduction: string | null
           nickname: string
           phone: string | null
+          phone_verified: boolean
+          phone_verified_at: string | null
           profile_id: string
           role: Database["public"]["Enums"]["role"]
           stats: Json | null
@@ -1330,11 +1367,15 @@ export type Database = {
         }
         Insert: {
           avatar?: string | null
+          birth_date?: string | null
           comment?: string | null
           created_at?: string
+          gender?: string | null
           introduction?: string | null
           nickname: string
           phone?: string | null
+          phone_verified?: boolean
+          phone_verified_at?: string | null
           profile_id: string
           role?: Database["public"]["Enums"]["role"]
           stats?: Json | null
@@ -1343,11 +1384,15 @@ export type Database = {
         }
         Update: {
           avatar?: string | null
+          birth_date?: string | null
           comment?: string | null
           created_at?: string
+          gender?: string | null
           introduction?: string | null
           nickname?: string
           phone?: string | null
+          phone_verified?: boolean
+          phone_verified_at?: string | null
           profile_id?: string
           role?: Database["public"]["Enums"]["role"]
           stats?: Json | null

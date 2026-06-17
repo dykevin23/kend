@@ -12,7 +12,6 @@ const signupSchema = z
     email: z.string().min(1, "이메일을 입력해주세요.").email("올바른 이메일 형식을 입력해주세요."),
     password: z.string().min(6, "비밀번호는 최소 6자 이상이어야 해요."),
     passwordConfirm: z.string().min(1, "비밀번호 확인을 입력해주세요."),
-    nickname: z.string().min(1, "닉네임을 입력해주세요.").max(20, "닉네임은 20자 이하로 입력해주세요."),
   })
   .refine((data) => data.password === data.passwordConfirm, {
     message: "비밀번호가 일치하지 않아요.",
@@ -26,7 +25,6 @@ export async function action({ request }: Route.ActionArgs) {
     email: formData.get("email")?.toString().trim() ?? "",
     password: formData.get("password")?.toString() ?? "",
     passwordConfirm: formData.get("passwordConfirm")?.toString() ?? "",
-    nickname: formData.get("nickname")?.toString().trim() ?? "",
   });
 
   if (!result.success) {
@@ -34,17 +32,14 @@ export async function action({ request }: Route.ActionArgs) {
     return { error: firstError };
   }
 
-  const { email, password, nickname } = result.data;
+  const { email, password } = result.data;
   const { client, headers } = makeSSRClient(request);
 
+  // 닉네임/실명/생년월일 등 추가정보는 가입 후 /auth/profile-setup 단계에서 수집한다.
+  // (root 게이트가 미완료 시 해당 페이지로 강제 유도)
   const { error } = await client.auth.signUp({
     email,
     password,
-    options: {
-      data: {
-        nickname,
-      },
-    },
   });
 
   if (error) {
@@ -133,13 +128,6 @@ export default function JoinPage() {
                   name="passwordConfirm"
                   type="password"
                   id="passwordConfirm"
-                  required
-                />
-                <TextField
-                  label="닉네임"
-                  name="nickname"
-                  type="text"
-                  id="nickname"
                   required
                 />
               </div>

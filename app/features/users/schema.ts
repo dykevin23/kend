@@ -1,5 +1,6 @@
 import {
   boolean,
+  date,
   jsonb,
   pgEnum,
   pgSchema,
@@ -18,9 +19,13 @@ export const roles = pgEnum("role", ["customer", "seller", "administrator"]);
 /**
  * 사용자(profiles) 테이블
  * profile_id       사용자ID(key)
- * nickname         닉네임
- * username         이름
- * phone            전화번호
+ * nickname         닉네임 (표시용)
+ * username         이름 (실명) — profile-setup 단계에서 확정
+ * phone            전화번호 (E.164, +8210...)
+ * phone_verified   휴대폰 인증 완료 여부
+ * phone_verified_at 휴대폰 인증 일시
+ * birth_date       생년월일 (사용자 입력, 검증 X)
+ * gender           성별 (선택)
  * avatar           아바타url
  * introduction     한줄소개
  * comment          기타 메세지
@@ -34,7 +39,13 @@ export const profiles = pgTable("profiles", {
     .references(() => users.id, { onDelete: "cascade" }),
   nickname: text().notNull(),
   username: text().notNull(),
-  phone: text(),
+  // 본인인증(NICE)이 아닌 단순 휴대폰 인증이므로, "한 번호 = 한 계정"을 앱 레벨에서
+  // 보장한다. NULL 은 여러 개 허용(미인증 계정), 인증된 번호는 유일.
+  phone: text().unique(),
+  phone_verified: boolean().notNull().default(false),
+  phone_verified_at: timestamp(),
+  birth_date: date(),
+  gender: text(),
   avatar: text(),
   introduction: text(),
   comment: text(),

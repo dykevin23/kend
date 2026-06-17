@@ -7,6 +7,27 @@ KEND 웹앱(React Router SSR + WebView)의 주요 변경사항을 날짜별로 �
 
 ---
 
+## 2026-06-16
+
+### [KEND] 휴대폰 인증(SMS OTP) 도입 — 가입 게이트 / 아이디·비번 찾기 / 번호 중복 방지
+
+> Phase 1 최우선 작업. SMS 벤더 미정 상태에서 발송부만 어댑터로 격리하고 나머지를 전부 구현.
+> **DB 마이그레이션 적용 / Edge Function 배포 / SMS 벤더 연동은 보류** — 기능 완성 후 한 번에 적용·테스트 예정.
+
+- **DB 스키마**: `profiles`에 `phone_verified`, `phone_verified_at`, `birth_date`, `gender` 추가. `username`을 실명으로 통일(별도 `real_name` 안 둠). OTP 저장용 `phone_verifications` 테이블 신규(코드/만료/시도횟수/용도). `profiles.phone`에 UNIQUE 제약("한 번호=한 계정", NULL 다중 허용). 마이그레이션 `0016`, `0017` 생성. `database.types.ts` 수동 반영(적용 후 `db:typegen` 재생성 예정)
+- **OTP Edge Function** (`app/sql/functions`, Deno): `send-otp`(6자리·만료 3분·재발송 30초·시간당 5회), `verify-otp`(만료/시도횟수 5회/일치 검증, 성공 시 consume). 검증 로직은 `_shared/otp-verify.ts`로 공유, 발송은 `_shared/sms.ts` 어댑터(coolsms/nhn/mock — 벤더 확정 후 구현부만 채움), 번호 정규화 `_shared/phone.ts`
+- **인증 게이트(account-first)**: `root.tsx` loader에서 로그인 사용자의 `phone_verified`/추가정보(`birth_date`) 미완 시 `/auth/phone/verify` → `/auth/profile-setup`로 강제 유도. 신규 가입자와 기존 회원이 동일 게이트로 수렴(가입/로그인/소셜 페이지는 무수정). `getAuthGateStatus` 쿼리 추가
+- **신규 페이지/라우트**: `/auth/phone/verify`(번호→OTP→타이머/재발송→검증), `/auth/profile-setup`(닉네임/실명/생년월일/성별). 플랜에 따라 **닉네임은 이메일 가입 초기 단계에서 제거하고 추가정보(profile-setup) 단계로 이동** — 이메일·소셜 모두 동일 단계에서 닉네임/실명/생년월일 수집
+- **닉네임 중복확인**: profile-setup 에서 "중복확인" 버튼 → 통과 시 "확인완료" 표시·버튼 숨김, 닉네임 수정 시 버튼 재노출, 확인 전 "완료" 비활성. 조회는 `/auth/check-nickname` 리소스 라우트(현재 RLS 미적용이라 앱 세션으로 직접 profiles 조회, 본인 행 제외). 저장 시 서버에서 한 번 더 중복 확인(클라이언트 우회 방지). 닉네임 UNIQUE 제약은 추후 RLS/DB 배치에서 추가 예정(확인~제출 race 방지)
+- **가입 트리거(`user_to_profile_trigger.sql`) 정비**: 소셜(naver/kakao/google/apple) 가입 시 placeholder 생성 로직 수정 — `nickname`은 항상 non-null·충돌 없는 난수(`'user_'+난수`), `username`은 소셜 provider 실명(`name`, 없으면 `'Anonymous'`). 기존엔 `provider필드 || 난수` 형태라 해당 필드 누락 시 `NULL` 연결로 nickname이 NULL → notNull 위반으로 **profile 생성이 실패하던 잠재 버그 해소** + 닉네임 UNIQUE 대비(apple은 난수 없어 충돌 위험도 있었음). 닉네임/실명은 어차피 profile-setup 에서 사용자 입력으로 덮어씀
+- **profile-setup pre-fill**: 소셜 가입자는 트리거가 `username`에 실명을 넣어두므로 "이름" 필드를 그 값으로 미리 채움(이메일 가입은 `'Anonymous'` placeholder라 빈칸)
+- **아이디/비밀번호 찾기**: `/auth/find-id`, `/auth/find-password` 신규. 비로그인 권한 작업이라 `find-account` Edge Function에서 OTP 검증+계정 조회/비번 재설정을 한 번에 처리(service_role). 소셜 가입자는 자동 분기 안내(아이디=가입 경로 안내, 비번=재설정 불가). 공용 UI `components/auth-flow-ui.tsx`, `provider-label.ts`
+- **번호 중복 처리**: 인증 시 UNIQUE 위반(23505) 감지 → `useAlert` 모달 안내 → "로그인하러 가기"(`intent=abandon`)로 미완성 계정 정리 후 로그인 이동. 계정 삭제는 `delete-self` Edge Function이 JWT로 본인 확인 + 미인증 계정만 삭제(스푸핑/오삭제 방지). orphan 계정·이메일 잠김 방지
+- **빌드 설정**: `tsconfig.json`에 `app/sql/functions/**` exclude 추가(Deno Edge Function을 앱 tsc 대상에서 제외 — 기존 `create-naver-user.ts` 타입 에러도 함께 해소)
+- **문서**: `readme/active/native-swipe-blacklist.md`에 신규 `/auth/*` 라우트 반영(기존 `^/auth` 매칭으로 자동 커버)
+
+---
+
 ## 2026-05-07
 
 ### [KEND] iOS swipe back UX 개선 — clientLoader 캐시 도입 (부분 적용)

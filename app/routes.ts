@@ -54,6 +54,11 @@ export default [
   ...prefix("auth", [
     route("/login", "features/auth/pages/login-page.tsx"),
     route("/join", "features/auth/pages/join-page.tsx"),
+    route("/phone/verify", "features/auth/pages/phone-verify-page.tsx"),
+    route("/profile-setup", "features/auth/pages/profile-setup-page.tsx"),
+    route("/check-nickname", "features/auth/pages/check-nickname.ts"),
+    route("/find-id", "features/auth/pages/find-id-page.tsx"),
+    route("/find-password", "features/auth/pages/find-password-page.tsx"),
     ...prefix("/social/:provider", [
       route("/start", "features/auth/pages/social-start-page.tsx"),
       route("/complete", "features/auth/pages/social-complete-page.tsx"),

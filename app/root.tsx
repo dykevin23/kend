@@ -21,6 +21,7 @@ import { Toaster } from "sonner";
 import { AlertProvider } from "./hooks/useAlert";
 import { useAuthListener } from "./hooks/useAuthListener";
 import { getCartCount } from "./features/carts/queries";
+import { getAuthGateStatus } from "./features/users/queries";
 
 export const links: Route.LinksFunction = () => [
   { rel: "preconnect", href: "https://fonts.googleapis.com" },
@@ -66,12 +67,24 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
   const {
     data: { user },
   } = await client.auth.getUser();
+  const url = new URL(request.url);
+  const pathname = url.pathname;
   if (user) {
+    // 인증 게이트: 휴대폰 미인증/추가정보 미입력 사용자를 해당 단계로 강제 유도.
+    // /auth/* 경로는 게이트 통과 — 리다이렉트 루프 방지 + 인증 플로우 페이지 렌더 허용
+    // (verify / profile-setup 도 /auth 하위). 신규 가입자와 기존 회원이 같은 게이트로 수렴.
+    if (!pathname.startsWith("/auth")) {
+      const gate = await getAuthGateStatus(client, user.id);
+      if (!gate.phoneVerified) {
+        return redirect("/auth/phone/verify", { headers });
+      }
+      if (!gate.profileCompleted) {
+        return redirect("/auth/profile-setup", { headers });
+      }
+    }
     const cartCount = await getCartCount(client, user.id);
     return { user, cartCount };
   } else {
-    const url = new URL(request.url);
-    const pathname = url.pathname;
     const publicPaths = ["/auth", "/terms", "/privacy", "/myPage/terms", "/myPage/privacy"];
     if (!publicPaths.some((p) => pathname.startsWith(p))) {
       return redirect("/auth/login", { headers });

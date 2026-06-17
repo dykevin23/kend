@@ -29,6 +29,27 @@ export const getUserProfile = async (client: Client, userId: string) => {
 export type UserProfile = Awaited<ReturnType<typeof getUserProfile>>;
 
 /**
+ * 인증 게이트 상태 조회 (root loader 용)
+ * - phoneVerified: 휴대폰 인증 완료 여부 → false 면 /auth/phone/verify 로 유도
+ * - profileCompleted: 추가정보(생년월일) 입력 완료 여부 → false 면 /auth/profile-setup 로 유도
+ *   (birth_date 는 profile-setup 단계에서만 채워지므로 완료 신호로 사용)
+ */
+export const getAuthGateStatus = async (client: Client, userId: string) => {
+  const { data, error } = await client
+    .from("profiles")
+    .select("phone_verified, birth_date")
+    .eq("profile_id", userId)
+    .single();
+
+  if (error) throw error;
+
+  return {
+    phoneVerified: data.phone_verified,
+    profileCompleted: data.birth_date != null,
+  };
+};
+
+/**
  * 사용자 배송지 목록 조회
  */
 export const getUserAddresses = async (client: Client, userId: string) => {

@@ -49,6 +49,7 @@
 - Supabase Phone Auth는 OTP 검증 로직만 빌려오고 발송은 별도 서비스 사용 가능
 
 > 결정 필요: Provider 선택 + 계약/요금제 검토
+> 📊 벤더별 요금/과금 비교 및 추천: [sms-vendor-comparison.md](./sms-vendor-comparison.md)
 
 ---
 
