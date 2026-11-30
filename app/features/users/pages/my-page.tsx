@@ -13,6 +13,7 @@ import { getUserReviewCount } from "~/features/reviews/queries";
 import { getUserProfile } from "../queries";
 import { useAlert } from "~/hooks/useAlert";
 import { unregisterPushToken } from "~/features/notifications/push";
+import { revokeAppleToken } from "~/features/auth/apple-token.server";
 import type { Route } from "./+types/my-page";
 
 /**
@@ -120,6 +121,11 @@ export const action = async ({ request }: Route.ActionArgs) => {
 
   if (intent === "deleteAccount") {
     try {
+      // Apple로 로그인한 계정이면 삭제 전에 Apple에 토큰 철회 (App Store 5.1.1).
+      // 실패해도 탈퇴는 진행 — 결과는 서버 로그로 남긴다
+      const appleRevoke = await revokeAppleToken(user.id);
+      if (appleRevoke !== "no_token") console.info("[delete-account] apple revoke:", appleRevoke);
+
       // service_role 클라이언트로 사용자 삭제 (cascade로 하위 데이터 자동 삭제)
       const adminClient = createClient(
         process.env.SUPABASE_URL!,

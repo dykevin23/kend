@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { redirect } from "react-router";
 import { makeSSRClient } from "~/supa-client";
+import { saveAppleRefreshToken } from "../apple-token.server";
 import type { Route } from "./+types/social-complete-page";
 
 const paramsSchema = z.object({
@@ -17,8 +18,14 @@ export const loader = async ({ params, request }: Route.LoaderArgs) => {
 
   if (["kakao", "google", "apple"].includes(data.provider)) {
     const { client, headers } = makeSSRClient(request);
-    const { error } = await client.auth.exchangeCodeForSession(code);
+    const { data: exchanged, error } = await client.auth.exchangeCodeForSession(code);
     if (error) throw error;
+
+    // Apple: 탈퇴 시 토큰 철회(App Store 5.1.1)를 위해 refresh token 보관
+    const appleRefreshToken = exchanged.session?.provider_refresh_token;
+    if (data.provider === "apple" && appleRefreshToken && exchanged.user) {
+      await saveAppleRefreshToken(exchanged.user.id, appleRefreshToken);
+    }
     return redirect("/stores", { headers });
   }
 };

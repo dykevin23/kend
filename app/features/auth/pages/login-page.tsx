@@ -46,6 +46,7 @@ export async function action({ request }: Route.ActionArgs) {
 const errorMessages: Record<string, string> = {
   invalid_credentials: "이메일 또는 비밀번호가 올바르지 않아요.",
   naver_token_failed: "네이버 로그인에 실패했어요. 다시 시도해주세요.",
+  naver_state_invalid: "로그인 요청이 만료됐거나 올바르지 않아요. 다시 시도해주세요.",
   naver_profile_failed: "네이버 로그인에 실패했어요. 다시 시도해주세요.",
   naver_create_failed: "네이버 로그인에 실패했어요. 다시 시도해주세요.",
 };

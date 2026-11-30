@@ -1,10 +1,18 @@
 import { redirect } from "react-router";
 import type { Route } from "./+types/naver-complete-page";
+import { clearNaverStateCookie, isValidNaverState } from "../naver-state";
 
 export const loader = async ({ request }: Route.LoaderArgs) => {
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state");
+  // state는 한 번 쓰고 지운다 (성공·실패 모든 이동에 붙임)
+  const headers = { "Set-Cookie": clearNaverStateCookie(request) };
+
+  // CSRF 방지: 로그인 시작 때 쿠키에 저장한 state와 네이버가 돌려준 state가 같아야 한다
+  if (!code || !isValidNaverState(request, state)) {
+    return redirect("/auth/login?error=naver_state_invalid", { headers });
+  }
 
   const tokenRes = await fetch(
     `https://nid.naver.com/oauth2.0/token?grant_type=authorization_code&client_id=${
@@ -17,7 +25,7 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
   const accessToken = tokenData.access_token;
 
   if (!accessToken) {
-    return redirect("/auth/login?error=naver_token_failed");
+    return redirect("/auth/login?error=naver_token_failed", { headers });
   }
 
   // Naver 사용자 정보 요청
@@ -28,17 +36,17 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
   const userData = profileData.response;
 
   if (!userData) {
-    return redirect("/auth/login?error=naver_profile_failed");
+    return redirect("/auth/login?error=naver_profile_failed", { headers });
   }
 
   const response = await createNaverUser(accessToken);
   const json = await response.json();
 
   if (!json.link) {
-    return redirect("/auth/login?error=naver_create_failed");
+    return redirect("/auth/login?error=naver_create_failed", { headers });
   }
 
-  return redirect(json.link);
+  return redirect(json.link, { headers });
 };
 
 // 프로필은 함수가 토큰으로 직접 조회·검증하므로 토큰만 넘긴다.
