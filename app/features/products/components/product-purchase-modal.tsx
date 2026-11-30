@@ -1,4 +1,5 @@
 import { useMemo, useState, useEffect, useRef } from "react";
+import { MARKETPLACE_NOTICE } from "~/common/constants/company-info";
 import { useFetcher } from "react-router";
 import { loadTossPayments } from "@tosspayments/tosspayments-sdk";
 import Modal from "~/common/components/modal";
@@ -456,6 +457,9 @@ export default function ProductPurchaseModal({
             </span>
           </div>
         </div>
+
+        {/* 통신판매중개자 고지 (전자상거래법 제20조) — 결제 전에 거래 당사자가 판매자임을 알린다 */}
+        <p className="px-1 text-[11.5px] leading-[1.5] text-gray-500">{MARKETPLACE_NOTICE}</p>
       </div>
     </Modal>
   );

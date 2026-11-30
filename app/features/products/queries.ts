@@ -59,7 +59,11 @@ export const getProductByCode = async (client: Client, productCode: string) => {
       admin_sellers!products_seller_id_admin_sellers_id_fk (
         id,
         name,
-        seller_code
+        seller_code,
+        bizr_no,
+        representative_name,
+        address,
+        address_detail
       ),
       product_images!product_images_product_id_products_id_fk (
         id,
@@ -161,6 +165,13 @@ export const getProductByCode = async (client: Client, productCode: string) => {
           id: data.admin_sellers.id,
           name: data.admin_sellers.name,
           sellerCode: data.admin_sellers.seller_code,
+          // 통신판매중개자의 판매자 정보 제공(전자상거래법 제20조) — 전화·이메일·판매자 신고번호는
+          // 아직 판매자 등록 정보에 없어 seller 쪽 칸 추가 후 표시
+          businessNumber: data.admin_sellers.bizr_no,
+          representativeName: data.admin_sellers.representative_name,
+          address: [data.admin_sellers.address, data.admin_sellers.address_detail]
+            .filter(Boolean)
+            .join(" "),
         }
       : null,
     // 이미지

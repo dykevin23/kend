@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import ProductSellerInfo from "../components/product-seller-info";
 import { ChevronRight, Heart, Star, X } from "lucide-react";
 import {
   Link,
@@ -596,6 +597,14 @@ export default function ProductPage() {
           {/* 리뷰 섹션 */}
           <ProductReviewSection ref={reviewRef} reviews={reviews} />
           <Divider className="w-full" />
+
+          {/* 판매자 정보 + 통신판매중개자 고지 */}
+          {product.seller && (
+            <>
+              <ProductSellerInfo seller={product.seller} />
+              <Divider className="w-full" />
+            </>
+          )}
 
           {/* 추천상품 */}
           <RecommendProducts excludeIds={[product.id]} />
