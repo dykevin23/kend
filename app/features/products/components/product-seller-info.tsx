@@ -6,6 +6,10 @@ interface Props {
     businessNumber: string;
     representativeName: string;
     address: string;
+    csPhone: string | null;
+    csEmail: string | null;
+    mailOrderSalesNumber: string | null;
+    mailOrderSalesExempt: boolean;
   };
 }
 
@@ -20,7 +24,7 @@ const formatBizNo = (value: string) => {
 /**
  * 판매자 정보 + 통신판매중개자 고지 (전자상거래법 제20조)
  * 통신판매중개자는 구매 전에 판매자 정보를 제공해야 한다.
- * 전화번호·이메일·판매자 통신판매업 신고번호는 판매자 등록 정보에 칸이 생기면 추가.
+ * 값은 seller 판매자 등록 정보에서 입력 — 기존 판매자는 비어 있을 수 있어 빈 항목은 숨긴다.
  */
 export default function ProductSellerInfo({ seller }: Props) {
   const rows = [
@@ -28,6 +32,12 @@ export default function ProductSellerInfo({ seller }: Props) {
     { label: "대표자", value: seller.representativeName },
     { label: "사업자등록번호", value: formatBizNo(seller.businessNumber) },
     { label: "사업장 소재지", value: seller.address },
+    { label: "고객센터", value: seller.csPhone },
+    { label: "이메일", value: seller.csEmail },
+    {
+      label: "통신판매업 신고",
+      value: seller.mailOrderSalesExempt ? "신고 면제" : seller.mailOrderSalesNumber,
+    },
   ].filter((row) => row.value);
 
   return (
