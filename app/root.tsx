@@ -7,6 +7,7 @@ import {
   Scripts,
   ScrollRestoration,
   useLocation,
+  useMatches,
   useNavigation,
   useRouteLoaderData,
   type ShouldRevalidateFunction,
@@ -26,6 +27,7 @@ import { getCartCount } from "./features/carts/queries";
 import { getUnreadNotificationCount } from "./features/notifications/queries";
 import { refreshPushToken, syncPushToken } from "./features/notifications/push";
 import { APP_CLIENT_SCRIPT, isPublicPath } from "./common/constants/app-client";
+import { captureError, initAnalytics, syncAnalyticsUser, trackPageview } from "./lib/analytics";
 
 export const links: Route.LinksFunction = () => [
   {
@@ -173,6 +175,20 @@ function GlobalLoadingBar() {
   );
 }
 
+// /products/123 → /products/:productId (상품마다가 아니라 화면 단위로 집계)
+function toRoutePattern(match: { pathname: string; params: Record<string, string | undefined> } | undefined) {
+  if (!match) return "/";
+  const byValue = new Map(
+    Object.entries(match.params)
+      .filter(([key, v]) => key !== "*" && v)
+      .map(([key, v]) => [v as string, key]),
+  );
+  return match.pathname
+    .split("/")
+    .map((seg) => (byValue.has(decodeURIComponent(seg)) ? `:${byValue.get(decodeURIComponent(seg))}` : seg))
+    .join("/");
+}
+
 export default function App() {
   useAuthListener();
   const rootData = useRouteLoaderData("root") as { user: { id: string } | null } | undefined;
@@ -189,7 +205,22 @@ export default function App() {
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [userId]);
+
+  // PostHog: 초기화(키 없으면 무동작) → 로그인 사용자 연결/해제 → 화면 조회
   const { pathname } = useLocation();
+  const matches = useMatches();
+  useEffect(() => {
+    initAnalytics();
+  }, []);
+  useEffect(() => {
+    syncAnalyticsUser(userId ?? null);
+  }, [userId]);
+  useEffect(() => {
+    trackPageview(toRoutePattern(matches[matches.length - 1]));
+    // pathname이 바뀔 때만 (같은 화면의 재검증은 조회로 세지 않음)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
+
   const showBottomNav =
     pathname === "/stores" ||
     pathname === "/children" ||
@@ -212,6 +243,13 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   let details = "일시적인 오류가 발생했어요. 잠시 후 다시 시도해주세요.";
   let stack: string | undefined;
   let is404 = false;
+
+  // 404를 뺀 화면 오류는 PostHog에 기록
+  useEffect(() => {
+    if (isRouteErrorResponse(error) && error.status === 404) return;
+    initAnalytics(); // App 밖에서 난 오류일 수 있어 여기서도 (중복 호출 무시됨)
+    captureError(error, { source: "error_boundary" });
+  }, [error]);
 
   if (isRouteErrorResponse(error)) {
     if (error.status === 404) {
