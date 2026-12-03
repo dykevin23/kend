@@ -21,6 +21,26 @@ const formatBizNo = (value: string) => {
     : value;
 };
 
+// 전화번호: 숫자만 입력된 경우에만 하이픈을 넣는다 (이미 하이픈이 있으면 입력 그대로)
+const formatPhone = (value: string | null) => {
+  if (!value) return value;
+  const v = value.trim();
+  if (!/^\d+$/.test(v)) return v;
+  if (/^02\d{7,8}$/.test(v)) return v.replace(/^(02)(\d{3,4})(\d{4})$/, "$1-$2-$3"); // 서울
+  if (/^1[5-9]\d{6}$/.test(v)) return v.replace(/^(\d{4})(\d{4})$/, "$1-$2"); // 대표번호 1588 등
+  if (/^0\d{9,10}$/.test(v)) return v.replace(/^(0\d{2})(\d{3,4})(\d{4})$/, "$1-$2-$3"); // 휴대폰·지역번호
+  return v;
+};
+
+// 통신판매업 신고번호: 앞의 "제"·뒤의 "호"가 빠졌으면 붙인다 (예: 2026-서울서초-0000 → 제2026-서울서초-0000호)
+const formatMailOrderNo = (value: string | null) => {
+  if (!value) return value;
+  let v = value.trim();
+  if (!v.startsWith("제")) v = `제${v}`;
+  if (!v.endsWith("호")) v = `${v}호`;
+  return v;
+};
+
 /**
  * 판매자 정보 + 통신판매중개자 고지 (전자상거래법 제20조)
  * 통신판매중개자는 구매 전에 판매자 정보를 제공해야 한다.
@@ -32,11 +52,11 @@ export default function ProductSellerInfo({ seller }: Props) {
     { label: "대표자", value: seller.representativeName },
     { label: "사업자등록번호", value: formatBizNo(seller.businessNumber) },
     { label: "사업장 소재지", value: seller.address },
-    { label: "고객센터", value: seller.csPhone },
+    { label: "고객센터", value: formatPhone(seller.csPhone) },
     { label: "이메일", value: seller.csEmail },
     {
       label: "통신판매업 신고",
-      value: seller.mailOrderSalesExempt ? "신고 면제" : seller.mailOrderSalesNumber,
+      value: seller.mailOrderSalesExempt ? "신고 면제" : formatMailOrderNo(seller.mailOrderSalesNumber),
     },
   ].filter((row) => row.value);
 
