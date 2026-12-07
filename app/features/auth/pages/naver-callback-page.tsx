@@ -2,6 +2,7 @@ import type { Route } from "./+types/naver-callback-page";
 import { redirect } from "react-router";
 import { useEffect } from "react";
 import { makeSSRClient } from "~/supa-client";
+import { trackAuthCompleted } from "~/lib/analytics.server";
 
 export const loader = async ({ request }: Route.LoaderArgs) => {
   const url = new URL(request.url);
@@ -10,13 +11,15 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
 
   if (accessToken && refreshToken) {
     const { client, headers } = makeSSRClient(request);
-    const { error } = await client.auth.setSession({
+    const { data: sessionData, error } = await client.auth.setSession({
       access_token: accessToken,
       refresh_token: refreshToken,
     });
 
     if (error) {
       console.error("Session set error:", error);
+    } else {
+      trackAuthCompleted(request, sessionData.user, "naver");
     }
 
     // 세션 설정 후 홈으로 redirect

@@ -1,3 +1,4 @@
+import { trackServer } from "~/lib/analytics.server";
 import { makeSSRClient } from "~/supa-client";
 import { createReview } from "~/features/reviews/mutations";
 import { actionErrorResponse } from "~/lib/error-handler";
@@ -37,6 +38,7 @@ export const action = async ({ request }: Route.ActionArgs) => {
         imageUrls,
       });
 
+      trackServer(request, user.id, "review_written", { rating });
       return { success: true, reviewId: review.id };
     } catch (error) {
       return actionErrorResponse(error);

@@ -1,3 +1,4 @@
+import { trackServer } from "~/lib/analytics.server";
 import { z } from "zod";
 import InputInnerLabel from "~/common/components/input-inner-label";
 import { Button } from "~/common/components/ui/button";
@@ -29,7 +30,7 @@ export async function action({ request }: Route.ActionArgs) {
   const { email, password } = result.data;
   const { client, headers } = makeSSRClient(request);
 
-  const { error } = await client.auth.signInWithPassword({
+  const { data: signInData, error } = await client.auth.signInWithPassword({
     email,
     password,
   });
@@ -38,6 +39,7 @@ export async function action({ request }: Route.ActionArgs) {
     return actionErrorResponse(error);
   }
 
+  trackServer(request, signInData.user?.id, "login_completed", { method: "email" });
   return redirect("/stores", {
     headers,
   });

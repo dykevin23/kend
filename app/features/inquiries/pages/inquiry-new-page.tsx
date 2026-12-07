@@ -1,3 +1,4 @@
+import { trackServer } from "~/lib/analytics.server";
 import { useEffect, useState } from "react";
 import { redirect, useFetcher, useLoaderData, useNavigate, useSearchParams } from "react-router";
 import { DateTime } from "luxon";
@@ -64,6 +65,7 @@ export const action = async ({ request }: Route.ActionArgs) => {
       content,
       orderItemId,
     });
+    trackServer(request, user.id, "inquiry_created", { category, from_order: Boolean(orderItemId) });
     return { success: true, inquiryId: result.inquiryId };
   } catch (error) {
     return {

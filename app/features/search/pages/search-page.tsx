@@ -1,3 +1,4 @@
+import { track } from "~/lib/analytics";
 import { ChevronLeft, Search, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
@@ -37,6 +38,11 @@ export default function SearchPage() {
   useEffect(() => {
     setKeyword(searchParams.get("q") ?? "");
   }, [searchParams]);
+
+  // 검색어 원문은 보내지 않는다 (개인정보가 섞일 수 있음) — 결과 수만
+  useEffect(() => {
+    if (q) track("search_performed", { result_count: results.length });
+  }, [q, results.length]);
 
   const hasQuery = q.length > 0;
   const excludeIds = results.map((p) => p.id);

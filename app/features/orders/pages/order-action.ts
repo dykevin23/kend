@@ -1,3 +1,4 @@
+import { trackServer } from "~/lib/analytics.server";
 import { makeSSRClient } from "~/supa-client";
 import { createOrder, confirmPurchase, requestReturn } from "~/features/orders/mutations";
 import type { ReturnReasonType } from "~/features/orders/types";
@@ -43,6 +44,13 @@ export const action = async ({ request }: Route.ActionArgs) => {
         deliveryMessage,
       });
 
+      // 결제 시작 (주문 생성 직후 Toss 결제창으로 이동) — 금액은 상품 금액 합(배송비 제외)
+      trackServer(request, user.id, "checkout_started", {
+        order_group_id: result.orderGroupId,
+        item_count: items.reduce((sum, item) => sum + item.quantity, 0),
+        items_amount: items.reduce((sum, item) => sum + item.sku.salePrice * item.quantity, 0),
+      });
+
       return {
         success: true,
         orderGroupId: result.orderGroupId,
@@ -68,6 +76,7 @@ export const action = async ({ request }: Route.ActionArgs) => {
         orderGroupId,
         cancelReason,
       });
+      trackServer(request, user.id, "order_cancelled", { order_group_id: result.orderGroupId });
 
       return {
         success: true,
@@ -88,6 +97,7 @@ export const action = async ({ request }: Route.ActionArgs) => {
       }
 
       const result = await confirmPurchase(client, { userId: user.id, deliveryItemId });
+      trackServer(request, user.id, "purchase_confirmed", { count: 1 });
 
       return { success: true, deliveryItemId: result.deliveryItemId };
     } catch (error) {
@@ -106,6 +116,7 @@ export const action = async ({ request }: Route.ActionArgs) => {
       for (const deliveryItemId of deliveryItemIds) {
         await confirmPurchase(client, { userId: user.id, deliveryItemId });
       }
+      trackServer(request, user.id, "purchase_confirmed", { count: deliveryItemIds.length });
 
       return { success: true, deliveryItemIds };
     } catch (error) {
@@ -127,6 +138,7 @@ export const action = async ({ request }: Route.ActionArgs) => {
         deliveryItemId,
         reason,
       });
+      trackServer(request, user.id, "return_requested", { reason });
 
       return { success: true, deliveryItemId: result.deliveryItemId };
     } catch (error) {

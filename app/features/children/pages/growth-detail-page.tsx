@@ -1,3 +1,4 @@
+import { trackServer } from "~/lib/analytics.server";
 import { useState } from "react";
 import { Form, redirect, useLoaderData, useNavigation } from "react-router";
 import { Plus, X } from "lucide-react";
@@ -87,6 +88,7 @@ export const action = async ({ request }: Route.ActionArgs) => {
         recordData.headCircumference = parseFloat(value);
 
       await createGrowthRecord(client, recordData);
+      trackServer(request, user.id, "growth_record_added", { measure: type });
 
       return { success: true };
     } catch (error) {

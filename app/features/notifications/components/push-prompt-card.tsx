@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { BellRing, X } from "lucide-react";
 import { openAppSettingsFromNative, type PushState } from "~/lib/native-bridge";
-import { enablePush, getPushState, refreshPushToken } from "../push";
+import { enablePush, getPushState, refreshPushToken, type PushPromptSource } from "../push";
 
 /**
  * 상황별 알림 안내 카드 (readme/active/push-notification-plan.md §4-1)
@@ -14,9 +14,12 @@ import { enablePush, getPushState, refreshPushToken } from "../push";
 export default function PushPromptCard({
   title,
   description,
+  source,
 }: {
   title: string;
   description: string;
+  /** 어디서 물었는지 (PostHog push_permission_result) */
+  source: PushPromptSource;
 }) {
   const [state, setState] = useState<PushState | null>(null);
   const [hidden, setHidden] = useState(false);
@@ -41,7 +44,7 @@ export default function PushPromptCard({
       if (denied) {
         await openAppSettingsFromNative();
       } else {
-        const next = await enablePush();
+        const next = await enablePush(source);
         if (next) setState(next);
         else await refreshPushToken();
       }

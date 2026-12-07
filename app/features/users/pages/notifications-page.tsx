@@ -112,7 +112,7 @@ function DevicePermissionRow() {
         // 허용 → 끄려면 / 거부 → 켜려면: iOS는 앱에서 바꿀 수 없어 설정 앱으로 보낸다
         await openAppSettingsFromNative();
       } else {
-        const next = await enablePush();
+        const next = await enablePush("settings");
         if (next) setState(next);
       }
     } catch {

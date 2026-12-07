@@ -1,3 +1,4 @@
+import { trackServer } from "~/lib/analytics.server";
 import { z } from "zod";
 import TextField from "~/common/components/text-field";
 import { Button } from "~/common/components/ui/button";
@@ -37,7 +38,7 @@ export async function action({ request }: Route.ActionArgs) {
   const { email, password, nickname } = result.data;
   const { client, headers } = makeSSRClient(request);
 
-  const { error } = await client.auth.signUp({
+  const { data: signUpData, error } = await client.auth.signUp({
     email,
     password,
     options: {
@@ -51,6 +52,7 @@ export async function action({ request }: Route.ActionArgs) {
     return actionErrorResponse(error);
   }
 
+  trackServer(request, signUpData.user?.id, "signup_completed", { method: "email" });
   return redirect("/stores", {
     headers,
   });

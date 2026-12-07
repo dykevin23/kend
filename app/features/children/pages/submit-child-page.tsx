@@ -1,3 +1,4 @@
+import { trackServer } from "~/lib/analytics.server";
 import { useRef, useState } from "react";
 import { Form, redirect, useActionData, useNavigation } from "react-router";
 import Camera from "~/assets/images/camera";
@@ -95,6 +96,7 @@ export const action = async ({ request }: Route.ActionArgs) => {
       });
     }
 
+    trackServer(request, user.id, "child_registered", { with_growth: Boolean(hasGrowthData && measuredAt) });
     return redirect(`/children/${child.code}`);
   } catch (error) {
     return actionErrorResponse(error);

@@ -5,6 +5,7 @@
  * 같은 기기에서 계정을 바꾸면 RPC가 토큰 소유자를 새 계정으로 옮긴다.
  * 마지막으로 등록한 토큰은 localStorage에 기억해 로그아웃 때 "이 기기" 토큰만 해제한다.
  */
+import { track } from "~/lib/analytics";
 import { browserClient } from "~/supa-client";
 import {
   getPushStateFromNative,
@@ -73,6 +74,7 @@ export async function syncPushToken(userId: string): Promise<void> {
       // 첫 화면이 다 뜬 뒤에 묻도록 잠깐 기다린다
       await new Promise((resolve) => setTimeout(resolve, 1200));
       state = await requestPushPermissionFromNative();
+      track("push_permission_result", { status: state.status, source: "first_launch" });
     }
     await registerToken(state);
     storage.set(SYNCED_SESSION_KEY, userId, true);
@@ -98,9 +100,12 @@ export async function refreshPushToken(): Promise<void> {
  * 알림 권한 요청(미결정이면 OS 팝업) → 허용되면 토큰 등록.
  * 반환: 최종 권한 상태 / 앱이 아니거나 지원 안 하는 빌드면 null
  */
-export async function enablePush(): Promise<PushState | null> {
+export type PushPromptSource = "order" | "inquiry" | "settings";
+
+export async function enablePush(source: PushPromptSource): Promise<PushState | null> {
   try {
     const state = await requestPushPermissionFromNative();
+    track("push_permission_result", { status: state.status, source });
     await registerToken(state);
     return state;
   } catch {

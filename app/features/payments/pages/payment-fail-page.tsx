@@ -1,3 +1,4 @@
+import { trackServer } from "~/lib/analytics.server";
 import { redirect } from "react-router";
 import type { Route } from "./+types/payment-fail-page";
 import { makeSSRClient } from "~/supa-client";
@@ -39,6 +40,11 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
     } = await client.auth.getUser();
 
     if (user) {
+      // Toss 오류 코드만 보낸다 (메시지 원문 X). 사용자가 결제창을 닫은 경우는 user_cancelled로 구분
+      trackServer(request, user.id, "payment_failed", {
+        reason: code ?? "unknown",
+        user_cancelled: Boolean(code && USER_CANCEL_CODES.has(code)),
+      });
       const { data: orderGroup } = await client
         .from("order_groups")
         .select("id")

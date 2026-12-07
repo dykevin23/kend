@@ -1,3 +1,4 @@
+import { trackServer } from "~/lib/analytics.server";
 import { useEffect, useMemo, useRef, useState } from "react";
 import ProductSellerInfo from "../components/product-seller-info";
 import { ChevronRight, Heart, Star, X } from "lucide-react";
@@ -99,6 +100,7 @@ export const action = async ({ request }: Route.ActionArgs) => {
     if (user) {
       const productId = formData.get("productId") as string;
       await recordProductView(client, user.id, productId);
+      trackServer(request, user.id, "product_viewed", { product_id: productId });
     }
     return { success: true };
   }
@@ -113,6 +115,7 @@ export const action = async ({ request }: Route.ActionArgs) => {
       const quantity = Number(formData.get("quantity") ?? 1);
 
       await addToCart(client, user.id, skuId, quantity);
+      trackServer(request, user.id, "add_to_cart", { sku_id: skuId, quantity });
 
       return { success: true, message: "장바구니에 추가되었습니다." };
     }
@@ -120,6 +123,7 @@ export const action = async ({ request }: Route.ActionArgs) => {
     if (intent === "toggleLike") {
       const productId = formData.get("productId") as string;
       const isLiked = await toggleProductLike(client, user.id, productId);
+      trackServer(request, user.id, "like_toggled", { target: "product", liked: isLiked });
 
       return { success: true, isLiked };
     }

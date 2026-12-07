@@ -1,3 +1,4 @@
+import { track } from "~/lib/analytics";
 import { Link, redirect, useFetcher, useLoaderData, useNavigate } from "react-router";
 import { DateTime } from "luxon";
 import {
@@ -89,6 +90,7 @@ export default function NotificationsPage() {
         /* 무시 */
       }
     }
+    track("notification_opened", { type: n.type, via: "inbox" });
     if (n.url) navigate(n.url);
     else navigate(".", { replace: true });
   };

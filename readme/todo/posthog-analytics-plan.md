@@ -1,7 +1,7 @@
 # PostHog — 행동 로그 + 웹 에러 추적
 
 > **목표**: 어떤 화면·기능을 얼마나 쓰는지, 어디서 이탈하는지(구매 퍼널) 보고 앱을 개선한다. 웹 에러도 같은 도구로 수집한다.
-> **상태**: 승인·착수 (2026-12-03) — 2단계 코드 development 반영, PostHog 키 대기
+> **상태**: 진행 중 — 2단계(화면 조회·식별·오류) Kend Dev 확인 완료(12-03), 3단계(이벤트) development 반영·테스트 대기(12-07)
 > **범위**: kend(웹)만 — 앱은 WebView라 웹에 한 번 넣으면 앱 사용도 함께 수집된다. native·seller 변경 없음.
 > 결정 배경(11-18): 자체 DB 로그 테이블 대신 PostHog. 예전 계획 [kend-error-handling-roadmap](kend-error-handling-roadmap.md) 3-1(에러 추적)을 이 문서가 흡수.
 
@@ -38,6 +38,14 @@
 | 자녀 | `child_registered`, `growth_record_added` | (없음) |
 | 알림 | `push_permission_result` | `status`, `source`(first_launch/order/inquiry/settings) |
 | | `notification_opened` | `type` |
+
+**보내는 위치 (12-07 구현 시 결정)**: 성공이 서버에서 확정되는 행동은 서버(`app/lib/analytics.server.ts`, posthog-node, 응답 뒤 전송 `waitUntil`)에서,
+화면에서만 알 수 있는 것(`store_viewed`·`search_performed`·`push_permission_result`·`notification_opened`)은 화면에서 보낸다.
+서버 이벤트도 회원 ID·environment·client를 똑같이 붙이고 `sent_from=server`로 구분.
+- 소셜 로그인은 계정 생성 10분 이내면 `signup_completed`, 아니면 `login_completed`
+- `add_to_cart`는 `sku_id`·`quantity`, `checkout_started`는 `item_count`·`items_amount`(배송비 제외)
+- `payment_failed`는 Toss 오류 코드 + `user_cancelled`(결제창 닫음) / 서버 검증 실패는 `amount_mismatch`·`confirm_failed`
+- `notification_opened`는 알림함 클릭(`via=inbox`)만 — **푸시 탭으로 열린 경우는 native 수정 필요 → 다음 Kend Dev 빌드 때**
 
 → 이걸로 볼 수 있는 것: 메뉴(화면)별 사용 빈도, **상품 조회 → 장바구니 → 결제 시작 → 결제 성공** 전환율과 이탈 지점, 로그인 방식 비율, 알림 허용률
 

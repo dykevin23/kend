@@ -2,6 +2,7 @@ import { z } from "zod";
 import { redirect } from "react-router";
 import { makeSSRClient } from "~/supa-client";
 import { saveAppleRefreshToken } from "../apple-token.server";
+import { trackAuthCompleted } from "~/lib/analytics.server";
 import type { Route } from "./+types/social-complete-page";
 
 const paramsSchema = z.object({
@@ -26,6 +27,7 @@ export const loader = async ({ params, request }: Route.LoaderArgs) => {
     if (data.provider === "apple" && appleRefreshToken && exchanged.user) {
       await saveAppleRefreshToken(exchanged.user.id, appleRefreshToken);
     }
+    trackAuthCompleted(request, exchanged.user, data.provider);
     return redirect("/stores", { headers });
   }
 };

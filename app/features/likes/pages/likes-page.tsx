@@ -1,3 +1,4 @@
+import { trackServer } from "~/lib/analytics.server";
 import { useState } from "react";
 import { redirect, useLoaderData } from "react-router";
 import Content from "~/common/components/content";
@@ -41,7 +42,8 @@ export const action = async ({ request }: Route.ActionArgs) => {
 
   if (intent === "unlikeStore") {
     const sellerId = formData.get("sellerId") as string;
-    await toggleStoreLike(client, user.id, sellerId);
+    const isLiked = await toggleStoreLike(client, user.id, sellerId);
+    trackServer(request, user.id, "like_toggled", { target: "store", liked: isLiked });
     return { success: true };
   }
 

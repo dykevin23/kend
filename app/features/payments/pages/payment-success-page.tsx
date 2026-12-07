@@ -1,3 +1,4 @@
+import { trackServer } from "~/lib/analytics.server";
 import { redirect } from "react-router";
 import type { Route } from "./+types/payment-success-page";
 import { makeSSRClient } from "~/supa-client";
@@ -55,6 +56,7 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
     // (handle_order_cancelled 트리거는 orders.status='cancelled' 전이에만 반응) —
     // failOrderGroup이 orders 취소까지 같이 처리한다
     await failOrderGroup(client, orderGroup.id);
+    trackServer(request, user.id, "payment_failed", { reason: "amount_mismatch" });
     return redirect("/carts?payment_error=" + encodeURIComponent("결제 금액이 일치하지 않습니다."));
   }
 
@@ -63,6 +65,7 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
 
   if (!confirmResult.success) {
     await failOrderGroup(client, orderGroup.id);
+    trackServer(request, user.id, "payment_failed", { reason: "confirm_failed" });
     return redirect(
       "/carts?payment_error=" + encodeURIComponent(confirmResult.error ?? "결제 확인에 실패했습니다.")
     );
@@ -82,6 +85,12 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
       paid_at: new Date().toISOString(),
     })
     .eq("id", orderGroup.id);
+
+  trackServer(request, user.id, "payment_succeeded", {
+    order_group_id: orderGroup.id,
+    amount,
+    method: paymentMethod,
+  });
 
   // 4. payments 테이블에 결제 상세 정보 저장
   const card = paymentData?.card as Record<string, unknown> | null;

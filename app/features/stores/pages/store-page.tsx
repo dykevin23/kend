@@ -1,3 +1,5 @@
+import { track } from "~/lib/analytics";
+import { trackServer } from "~/lib/analytics.server";
 import { useImageError } from "~/hooks/useImageError";
 import { useEffect, useState } from "react";
 import { Heart } from "lucide-react";
@@ -54,6 +56,7 @@ export const action = async ({ request }: Route.ActionArgs) => {
   }
 
   const isLiked = await toggleStoreLike(client, user.id, sellerId);
+  trackServer(request, user.id, "like_toggled", { target: "store", liked: isLiked });
   return { success: true, isLiked };
 };
 
@@ -66,6 +69,11 @@ export default function StorePage() {
   const [activeTab, setActiveTab] = useState<string>("all");
   const likeFetcher = useFetcher<typeof action>();
   const revalidator = useRevalidator();
+
+  // 실제로 화면이 뜬 경우만 (loader는 카드 터치 prefetch로도 돌기 때문에 여기서 기록)
+  useEffect(() => {
+    track("store_viewed", { store_id: store.id });
+  }, [store.id]);
 
   const optimisticIsLiked =
     likeFetcher.state !== "idle"

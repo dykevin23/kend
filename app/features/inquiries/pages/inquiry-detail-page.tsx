@@ -38,6 +38,7 @@ export default function InquiryDetailPage() {
             <PushPromptCard
               title="답변이 등록되면 알려드릴게요"
               description="알림을 켜면 판매자 답변을 바로 받아볼 수 있어요."
+              source="inquiry"
             />
           </div>
         )}
