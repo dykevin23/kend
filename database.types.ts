@@ -629,7 +629,7 @@ export type Database = {
           status: Database["public"]["Enums"]["inquiry_status"]
           title: string
           updated_at: string
-          user_id: string
+          user_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -643,7 +643,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["inquiry_status"]
           title: string
           updated_at?: string
-          user_id: string
+          user_id?: string | null
         }
         Update: {
           answer?: string | null
@@ -656,7 +656,7 @@ export type Database = {
           status?: Database["public"]["Enums"]["inquiry_status"]
           title?: string
           updated_at?: string
-          user_id?: string
+          user_id?: string | null
         }
         Relationships: [
           {
@@ -853,7 +853,7 @@ export type Database = {
           total_product_amount: number
           total_shipping_fee: number
           updated_at: string
-          user_id: string
+          user_id: string | null
           zone_code: string
         }
         ComputedFields: never
@@ -877,7 +877,7 @@ export type Database = {
           total_product_amount: number
           total_shipping_fee: number
           updated_at?: string
-          user_id: string
+          user_id?: string | null
           zone_code: string
         }
         Update: {
@@ -900,7 +900,7 @@ export type Database = {
           total_product_amount?: number
           total_shipping_fee?: number
           updated_at?: string
-          user_id?: string
+          user_id?: string | null
           zone_code?: string
         }
         Relationships: [
@@ -1767,7 +1767,7 @@ export type Database = {
           rating: number
           seller_replied_at: string | null
           seller_reply: string | null
-          user_id: string
+          user_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -1779,7 +1779,7 @@ export type Database = {
           rating: number
           seller_replied_at?: string | null
           seller_reply?: string | null
-          user_id: string
+          user_id?: string | null
         }
         Update: {
           content?: string
@@ -1790,7 +1790,7 @@ export type Database = {
           rating?: number
           seller_replied_at?: string | null
           seller_reply?: string | null
-          user_id?: string
+          user_id?: string | null
         }
         Relationships: [
           {

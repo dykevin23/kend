@@ -85,6 +85,11 @@ AS $$
 DECLARE
   v_enabled boolean;
 BEGIN
+  -- 탈퇴한 회원의 주문·문의(user_id NULL)는 알림 대상 없음
+  IF p_user_id IS NULL THEN
+    RETURN;
+  END IF;
+
   SELECT CASE WHEN p_type = 'inquiry_answered' THEN s.inquiry_updates
               ELSE s.order_updates END
     INTO v_enabled

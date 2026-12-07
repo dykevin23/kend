@@ -189,9 +189,9 @@ export const shippingFeeBearer = pgEnum("shipping_fee_bearer", [
  */
 export const orderGroups = pgTable("order_groups", {
   id: uuid().primaryKey().defaultRandom(),
-  user_id: uuid()
-    .notNull()
-    .references(() => profiles.profile_id, { onDelete: "cascade" }),
+  // 탈퇴 시 주문·결제·배송 기록은 남기고 회원 연결만 끊는다 (전자상거래법 거래기록 5년 보관)
+  // 받는 사람 정보는 주문 당시 값(recipient_*)으로 따로 저장돼 있음
+  user_id: uuid().references(() => profiles.profile_id, { onDelete: "set null" }),
   order_number: text().notNull().unique(),
   status: orderGroupStatus().notNull().default("payment_in_progress"),
 

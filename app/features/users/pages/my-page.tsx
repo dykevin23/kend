@@ -15,6 +15,7 @@ import { useAlert } from "~/hooks/useAlert";
 import { unregisterPushToken } from "~/features/notifications/push";
 import { revokeAppleToken } from "~/features/auth/apple-token.server";
 import type { Route } from "./+types/my-page";
+import { hasActiveOrders } from "~/features/orders/queries";
 
 /**
  * 통계(빠른 메뉴) 아이템 타입
@@ -121,12 +122,19 @@ export const action = async ({ request }: Route.ActionArgs) => {
 
   if (intent === "deleteAccount") {
     try {
+      // 진행 중인 주문·반품이 있으면 탈퇴 불가 — 탈퇴하면 구매 확정·반품 신청·배송 알림을 받을 수 없게 됨
+      const activeOrder = await hasActiveOrders(client, user.id);
+      if (activeOrder) {
+        return { success: false, error: activeOrder };
+      }
+
       // Apple로 로그인한 계정이면 삭제 전에 Apple에 토큰 철회 (App Store 5.1.1).
       // 실패해도 탈퇴는 진행 — 결과는 서버 로그로 남긴다
       const appleRevoke = await revokeAppleToken(user.id);
       if (appleRevoke !== "no_token") console.info("[delete-account] apple revoke:", appleRevoke);
 
-      // service_role 클라이언트로 사용자 삭제 (cascade로 하위 데이터 자동 삭제)
+      // service_role 클라이언트로 사용자 삭제 — 회원 정보·장바구니·주소·자녀 등은 함께 삭제,
+      // 주문·결제·배송·문의·리뷰는 남기고 회원 연결만 끊김(user_id NULL, 거래기록 법정 보관)
       const adminClient = createClient(
         process.env.SUPABASE_URL!,
         process.env.SUPABASE_SECRET_KEY!
@@ -150,20 +158,26 @@ export default function MyPage() {
   const [imageSrc, setImageSrc] = useState<string | null>(null);
   const [imageLoaded, setImageLoaded] = useState(false);
   const navigate = useNavigate();
-  const { confirm } = useAlert();
+  const { alert, confirm } = useAlert();
 
   // 회원탈퇴 성공 시 로그인 페이지로 이동
   useEffect(() => {
-    if (fetcher.data?.success && fetcher.state === "idle") {
+    if (fetcher.state !== "idle" || !fetcher.data) return;
+    if (fetcher.data.success) {
       browserClient.auth.signOut();
       navigate("/auth/login", { replace: true });
+    } else if ("error" in fetcher.data && fetcher.data.error) {
+      alert({ title: "탈퇴할 수 없어요", message: String(fetcher.data.error), primaryButton: { label: "확인" } });
     }
   }, [fetcher.data, fetcher.state, navigate]);
 
   const handleDeleteAccount = () => {
     confirm({
       title: "회원 탈퇴",
-      message: "정말 탈퇴하시겠습니까? 모든 데이터가 삭제되며 복구할 수 없습니다.",
+      message:
+        "탈퇴하면 회원 정보와 자녀·주소·장바구니 등은 삭제되며 복구할 수 없어요.\n\n" +
+        "주문·결제 기록은 전자상거래법에 따라 5년간 보관되고, 작성한 리뷰는 '탈퇴한 회원'으로 남아요. " +
+        "리뷰를 지우려면 탈퇴 전에 직접 삭제해 주세요.",
       primaryButton: {
         label: "탈퇴하기",
         onClick: () => {

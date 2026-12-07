@@ -42,9 +42,8 @@ export const reviews = pgTable(
   "reviews",
   {
     id: uuid().primaryKey().defaultRandom(),
-    user_id: uuid()
-      .notNull()
-      .references(() => profiles.profile_id, { onDelete: "cascade" }),
+    // 탈퇴 시 연결만 끊고 남김 — 다른 사용자가 보는 상품 정보(평점·사진). 화면 표시 "탈퇴한 회원"
+    user_id: uuid().references(() => profiles.profile_id, { onDelete: "set null" }),
     product_id: uuid()
       .notNull()
       .references(() => products.id, { onDelete: "cascade" }),

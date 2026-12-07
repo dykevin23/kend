@@ -47,9 +47,8 @@ export const inquiryStatus = pgEnum("inquiry_status", ["pending", "answered"]);
  */
 export const inquiries = pgTable("inquiries", {
   id: uuid().primaryKey().defaultRandom(),
-  user_id: uuid()
-    .notNull()
-    .references(() => profiles.profile_id, { onDelete: "cascade" }),
+  // 탈퇴 시 연결만 끊고 보관 (소비자 불만·분쟁 처리 기록 3년). 화면 표시 "탈퇴한 회원"
+  user_id: uuid().references(() => profiles.profile_id, { onDelete: "set null" }),
   order_item_id: uuid().references(() => orderItems.id, {
     onDelete: "set null",
   }),

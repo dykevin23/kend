@@ -452,3 +452,37 @@ export const getUserOrderCount = async (client: Client, userId: string) => {
 
   return count ?? 0;
 };
+
+/**
+ * 탈퇴 가능 여부 — 진행 중인 주문·반품/교환이 있으면 안내 문구, 없으면 null
+ * - 결제된 주문 중 판매자 확인 대기·확인·상품 준비·배송 중
+ * - 반품·교환 신청 중인 상품
+ * (배송 완료 후 구매 확정 전 건은 막지 않음 — 자동 구매 확정이 처리)
+ */
+export const hasActiveOrders = async (client: Client, userId: string): Promise<string | null> => {
+  const { count: shipping, error: orderError } = await client
+    .from("orders")
+    .select("id, order_groups!inner(user_id, status)", { count: "exact", head: true })
+    .eq("order_groups.user_id", userId)
+    .in("order_groups.status", ["paid", "partially_refunded"])
+    .in("status", ["pending", "confirmed", "preparing", "shipped"]);
+  if (orderError) throw orderError;
+  if (shipping) {
+    return "배송이 끝나지 않은 주문이 있어요. 배송 완료 후(또는 주문 취소 후) 탈퇴할 수 있어요.";
+  }
+
+  const { count: returning, error: returnError } = await client
+    .from("delivery_items")
+    .select("id, order_items!inner(orders!inner(order_groups!inner(user_id)))", {
+      count: "exact",
+      head: true,
+    })
+    .eq("order_items.orders.order_groups.user_id", userId)
+    .in("status", ["return_requested", "exchange_requested"]);
+  if (returnError) throw returnError;
+  if (returning) {
+    return "진행 중인 반품·교환이 있어요. 처리가 끝난 뒤 탈퇴할 수 있어요.";
+  }
+
+  return null;
+};
