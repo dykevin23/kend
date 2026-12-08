@@ -173,12 +173,15 @@ export const cancelOrderGroup = async (
  * kend-seller는 TOSS_SECRET_KEY가 없어 반품 회수를 확인하면 `delivery_items.status`를
  * 'returned'로 바꾸는 것까지만 한다. 이 함수가 인증된 크론 라우트에서 주기 호출되어
  * status='returned' AND refunded_at IS NULL인 건을 찾아 Toss 부분환불 + 재고복원 +
- * order_group 상태 집계까지 마무리한다. (승인 액션이 kend를 직접 호출하지 않는 이유는
- * order-lifecycle 설계 논의 참고 — kend-seller 장애와 무관하게 재시도 가능하도록
- * 폴링 방식을 택함)
+ * order_group 상태 집계까지 마무리한다.
  *
- * 개별 건이 실패해도 나머지 건 처리를 막지 않고, 실패 건은 다음 주기에 재시도된다
- * (idempotencyKey로 이중환불 방지).
+ * 호출 시점 (2026-12 변경 — 10분 폴링이 Vercel CPU를 소진해 계정 정지된 뒤):
+ * - 즉시: delivery_items가 'returned'로 바뀌는 순간 DB 트리거가 호출 (app/sql/triggers/on_delivery_item_returned.sql)
+ * - 보조: 하루 1회 크론 — 트리거 호출이 실패한 건 재처리 (app/sql/functions/schedule_process_returns.sql)
+ * DB 트리거라 seller 코드든 SQL이든 어떤 경로로 승인돼도 호출이 빠지지 않는다.
+ *
+ * 개별 건이 실패해도 나머지 건 처리를 막지 않고, 실패 건은 다음 호출에 재시도된다
+ * (Toss는 idempotencyKey로 이중환불 방지, 재고·상태는 refunded_at 조건부 기록으로 1회만).
  */
 export const processApprovedReturns = async () => {
   const adminClient = createClient<Database>(
@@ -235,10 +238,25 @@ export const processApprovedReturns = async () => {
       continue;
     }
 
-    await adminClient
+    // 환불 완료 표시는 "아직 비어 있을 때만" 기록 — 동시에 두 번 실행돼도(트리거 호출 + 보조 크론 등)
+    // 기록에 성공한 한 쪽만 아래 재고 복원·상태 정리를 한다. (Toss는 idempotencyKey로 이미 1회만 환불)
+    const { data: claimed, error: claimError } = await adminClient
       .from("delivery_items")
       .update({ refunded_at: new Date().toISOString() })
-      .eq("id", item.id);
+      .eq("id", item.id)
+      .is("refunded_at", null)
+      .select("id");
+
+    if (claimError) {
+      // Toss 환불은 됐는데 기록 실패 — 다음 실행에서 같은 idempotencyKey로 재시도되어 기록된다
+      console.error(`반품 환불 기록 실패 (delivery_item ${item.id}): ${claimError.message}`);
+      failed++;
+      continue;
+    }
+    if (!claimed || claimed.length === 0) {
+      // 다른 실행이 먼저 처리함 — 재고·상태는 그쪽에서 처리
+      continue;
+    }
 
     if (orderItem.sku_id) {
       await adminClient.rpc("increment_stock", {

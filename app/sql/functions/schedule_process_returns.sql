@@ -1,25 +1,18 @@
 -- ============================================================
--- schedule_process_returns (P2.5-3)
+-- schedule_process_returns (P2.5-3) — 반품 환불 "보조" 크론 (하루 1회)
+--
 -- kend-seller가 반품을 승인(delivery_items.status = 'returned')하면, 실제 Toss
 -- 부분환불/재고복원/order_group 집계는 kend의 /api/cron/process-returns 라우트가
 -- 처리한다 (TOSS_SECRET_KEY가 kend에만 있어 kend-seller가 직접 못 함).
 --
--- 기존 크론(expire_unshipped_orders 등)은 DB 내부 로직만으로 끝나 순수 plpgsql이었지만,
--- 이번엔 외부(kend Node 서버) 호출이 필요해 이 프로젝트에서 처음으로 pg_net을 쓴다.
+-- 2026-12 변경: 주 경로는 승인 즉시 호출하는 DB 트리거(app/sql/triggers/on_delivery_item_returned.sql).
+--   이 크론은 트리거 호출이 실패한 건(Vercel 장애·타임아웃·Toss 실패)을 다시 처리하는 보조 역할.
+--   예전엔 10분마다(하루 144회) 호출 → 매번 Vercel 콜드 스타트 CPU로 2026-12-08 Hobby 한도 초과·정지.
 --
--- 호출 주소와 비밀값은 Vault에서 읽는다 (SQL·cron.job에 평문으로 남기지 않고, 같은 SQL을
--- 환경마다 그대로 쓰기 위함 — seller sync-tracking 크론과 같은 방식).
---
--- 사전 준비 (적용 전, 해당 프로젝트 SQL Editor에서 1회 — 비밀값이라 git에 넣지 않는다.
--- vault.create_secret(값, 이름) 순서 주의):
---   select vault.create_secret('<그 환경 kend 서버의 CRON_SECRET>', 'cron_secret');
---   select vault.create_secret('https://kend.co.kr', 'kend_app_url');   -- 운영
--- 개발(dev)은 개발 서버가 Vercel 배포 보호 뒤에 있어 등록하지 않는다 — 라우트는 curl로 수동 테스트.
---
--- 운영 적용: 2026-11 환경분리 (prod Vercel CRON_SECRET = .env.production의 PROD_CRON_SECRET)
+-- 호출은 call_process_returns() (트리거 SQL에 정의 — 이 파일보다 먼저 적용).
+-- 주소·비밀값은 Vault (kend_app_url · cron_secret) — 준비 방법은 트리거 SQL 상단 참고.
 -- ============================================================
 
-CREATE EXTENSION IF NOT EXISTS pg_net WITH SCHEMA extensions;
 CREATE EXTENSION IF NOT EXISTS pg_cron WITH SCHEMA pg_catalog;
 
 SELECT cron.unschedule('process-approved-returns')
@@ -27,16 +20,6 @@ SELECT cron.unschedule('process-approved-returns')
 
 SELECT cron.schedule(
   'process-approved-returns',
-  '*/10 * * * *', -- 10분마다
-  $$
-  SELECT net.http_post(
-    url := (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name = 'kend_app_url')
-           || '/api/cron/process-returns',
-    headers := jsonb_build_object(
-      'Content-Type', 'application/json',
-      'x-cron-secret', (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name = 'cron_secret')
-    ),
-    body := '{}'::jsonb
-  );
-  $$
+  '0 1 * * *', -- 매일 01:00 UTC = 한국 10:00 (실패 건이 업무 시간에 처리되도록)
+  $$ SELECT public.call_process_returns(); $$
 );
