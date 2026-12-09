@@ -2,6 +2,7 @@ import { trackServer } from "~/lib/analytics.server";
 import { redirect } from "react-router";
 import type { Route } from "./+types/payment-fail-page";
 import { makeSSRClient } from "~/supa-client";
+import { makeAdminClient } from "~/lib/supa-admin.server";
 import { failOrderGroup } from "~/features/orders/mutations.server";
 
 /**
@@ -45,7 +46,9 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
         reason: code ?? "unknown",
         user_cancelled: Boolean(code && USER_CANCEL_CODES.has(code)),
       });
-      const { data: orderGroup } = await client
+      // 실패 처리(주문 상태 쓰기)는 서버 권한으로 — 본인 주문 확인은 user_id 조건 (RLS 부록 A 원칙 1)
+      const db = makeAdminClient();
+      const { data: orderGroup } = await db
         .from("order_groups")
         .select("id")
         .eq("order_number", orderId)
@@ -53,7 +56,7 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
         .maybeSingle();
 
       if (orderGroup) {
-        await failOrderGroup(client, orderGroup.id);
+        await failOrderGroup(db, orderGroup.id);
       }
     }
   }

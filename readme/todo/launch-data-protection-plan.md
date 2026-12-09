@@ -109,3 +109,55 @@
 5. **약관 관리 화면**: seller 시스템관리(admin 전용) 메뉴, 공지 관리 옆
    - 문서 1건 = 관리번호 1개(`legal_documents.id`). 같은 약관을 고치면 새 버전 = 새 관리번호
    - kend 동의 시 `user_consents`에 (회원, 관리번호, 동의 시각) 기록
+
+---
+
+## 부록 A. RLS 2단계 설계 (2026-12-09 초안 — 사용자 검토 대기)
+
+> 근거: dev DB 테이블 45개·FK 전수 + kend·seller `app/` 전체 `.from()`/`.rpc()` 쿼리 목록(테이블별 읽기/쓰기, secret 키 여부).
+> 표기: **auth** = 로그인 사용자, **본인** = `auth.uid()`가 소유, **판매사** = `my_seller_ids()`에 속함, **관리자** = `is_admin()`, **서버** = secret 키(RLS 무시).
+
+### A-0. 설계 원칙 (조사에서 나온 위험 → 원칙)
+
+| # | 발견 | 위험 | 원칙 |
+|---|------|------|------|
+| 1 | 주문 생성(`createOrder`)·결제 성공/실패(`payment-success/fail`)·취소·구매확정·반품요청을 **로그인 사용자 권한**으로 씀 | "본인 주문 수정 허용" 정책이면 공개 키로 직접: 결제 없이 `paid`, 금액 낮춘 주문 생성 후 그 금액만 결제(금액 검증 통과), `delivery_items.status='returned'`로 판매자 승인 없이 환불 트리거 | **돈·상태가 걸린 쓰기는 전부 서버(secret 키)로**. 구매자는 주문 계열 테이블 **읽기만**. kend 서버 코드에서 본인 확인(이미 있음) 후 adminClient로 쓰기 |
+| 2 | SECURITY DEFINER 함수가 **anon까지 실행 가능**: `increment_stock`·`decrement_stock`·`expire_*`·`auto_confirm_purchase`·(`calculate_monthly_settlements`) — **운영도 동일** | 공개 키만으로 재고 조작, 크론 작업 임의 실행 | 크론·서버 전용 함수는 `REVOKE EXECUTE FROM PUBLIC, anon, authenticated` |
+| 3 | `get_growth_percentile_history`에 본인 확인 없음 | 아이 id만 알면 남의 성장 기록 조회 | 함수 안에서 `children.user_id = auth.uid()` 확인 |
+| 4 | `profiles`를 본인이 update — `role` 칼럼 포함 | 본인 row 수정 허용 시 `role='administrator'`로 승격 가능 | 칼럼 권한: UPDATE는 nickname·username·avatar·introduction·comment·phone만 |
+| 5 | `admin_sellers`에 계좌(`bank_name`·`account_number`·`account_holder_name`)·`rejection_reason` — kend가 판매자 정보를 embed로 읽음 | 카탈로그처럼 공개하면 모든 회원이 판매사 계좌 조회 | 칼럼 권한으로 민감 칼럼 제외. 판매사 본인은 기존 `seller_information_view`, 관리자 정산 화면은 관리자용 뷰/함수 (**seller 코드 수정**) |
+| 6 | seller 가입이 `admin_sellers` insert 후 `admin_seller_members`에 본인 insert | "본인 user_id면 insert 허용"이면 아무 판매사에 자기를 멤버로 추가 | 판매사 등록을 RPC `register_seller()` 하나로 (**seller 코드 수정**) |
+| 7 | 누구나 판매자로 가입 가능(가입 트리거가 role=seller 허용) | 미승인 판매사가 상품 등록·노출 | 판매사 쓰기 정책에 `admin_sellers.status = 승인` 조건, 카탈로그 읽기도 승인 판매사 상품만 |
+| 8 | 뷰 `seller_information_view`는 소유자 권한 실행(RLS 우회) | 지금은 `auth.uid()` 필터가 있어 안전 | 유지. 새 뷰도 같은 방식 또는 `security_invoker` |
+
+### A-1. 테이블별 정책 초안
+
+| 분류 | 테이블 | 읽기 | 쓰기 | 비고 |
+|------|--------|------|------|------|
+| 카탈로그 | products, product_images·options·stock_keepings·details·descriptions·deliveries·returns | auth (승인 판매사 상품) + 판매사(자기 것 전부) + 관리자 | 판매사(자기 products 경유) · 관리자 | 재고 증감은 함수(서버)로만 |
+| 카탈로그 | main/sub_categories, domains, hashtags, system_options, common_code_group, common_codes, notices | auth | 관리자 | seller 시스템관리 화면 = 관리자 |
+| 판매사 | admin_sellers | auth: 공개 칼럼만 / 민감 칼럼: 뷰 경유 | insert: `register_seller()` / update: 판매사(자기)·관리자(승인·반려) | 원칙 5·6 |
+| 판매사 | admin_seller_address, seller_banners, seller_hashtags | auth (배너·해시태그·주소 중 공개 필요분) / 판매사·관리자 | 판매사(자기)·관리자 | |
+| 판매사 | admin_seller_members | 본인 row · 관리자 | `register_seller()`만 | |
+| 회원 | profiles | 본인 + (리뷰 작성자 닉네임 등 공개 칼럼은 auth) | 본인(허용 칼럼만) | 원칙 4 |
+| 회원 | carts, children, user_addresses, product_likes, store_likes, product_views | 본인 | 본인 | growth_records는 children 경유 |
+| 회원 | notifications·notification_settings·push_tokens | (현행 유지) | (현행 유지) | 이미 RLS 적용 |
+| 회원 | apple_auth_tokens | 없음 | 없음 | 서버 전용 (현행) |
+| 리뷰 | reviews, review_images | auth | insert: 본인 + 본인 구매확정 건 / update·delete: 본인 / 답글: 판매사(자기 상품) | |
+| 문의 | inquiries | 본인 + 판매사(자기 주문 상품) + 관리자 | insert: 본인 / 답변 update: 판매사 | |
+| 주문 | order_groups, orders, order_items, deliveries, delivery_items | 구매자 본인 + 판매사(자기 orders 이하) + 관리자 | **구매자: 없음(서버)** / 판매사: orders·deliveries·delivery_items update(자기 것) | 원칙 1 |
+| 주문 | entity_status_history | 판매사·관리자 | 트리거 | |
+| 결제·정산 | payments | 구매자 본인 + 관리자 | 서버만 | |
+| 결제·정산 | settlement_items | 판매사(자기)·관리자 | 관리자 | |
+| 설정 | platform_settings | auth (무료배송 기준 표시) | 관리자 | |
+
+### A-2. 코드 변경 범위
+
+- **kend**: `createOrder`·`failOrderGroup`·`cancelOrderGroup`·결제 성공 처리·`confirmPurchase`·`requestReturn` 쓰기를 adminClient로 (본인 확인 쿼리는 그대로 사용자 권한). `decrement_stock` 호출도 adminClient.
+- **seller (seller 세션)**: `register_seller()` 사용, 정산 화면 계좌 읽기를 관리자 뷰로, 탈퇴 회원 "탈퇴한 회원" 표시 + typegen, 전 흐름 테스트.
+- **DB**: `is_admin()`·`my_seller_ids()`·`register_seller()` + 정책 마이그레이션(drizzle `pgPolicy`) + 함수 REVOKE + 칼럼 권한.
+
+### A-3. 먼저 할 수 있는 것 (RLS와 독립, 운영 즉시 적용 가능)
+
+- 크론·서버 전용 함수 실행 권한 회수: `increment_stock`, `expire_pending_orders`, `expire_unconfirmed_orders`, `expire_unshipped_orders`, `auto_confirm_purchase`, `calculate_monthly_settlements` → 현재 코드가 사용자 권한으로 부르지 않음 확인됨
+- `decrement_stock`·`get_growth_percentile_history`는 anon만 회수 (로그인 사용자 호출은 A-2 이후 정리)

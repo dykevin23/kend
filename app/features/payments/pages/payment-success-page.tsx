@@ -2,6 +2,7 @@ import { trackServer } from "~/lib/analytics.server";
 import { redirect } from "react-router";
 import type { Route } from "./+types/payment-success-page";
 import { makeSSRClient } from "~/supa-client";
+import { makeAdminClient } from "~/lib/supa-admin.server";
 import {
   confirmPayment,
   mapTossMethodToEnum,
@@ -34,8 +35,11 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
     return redirect("/carts?payment_error=" + encodeURIComponent("로그인이 필요합니다."));
   }
 
+  // 주문 상태·결제 기록 쓰기는 서버 권한으로만 (RLS 부록 A 원칙 1). 본인 주문 확인은 아래 user_id 조건.
+  const db = makeAdminClient();
+
   // 1. order_group 조회 및 금액 검증
-  const { data: orderGroup, error: queryError } = await client
+  const { data: orderGroup, error: queryError } = await db
     .from("order_groups")
     .select("id, total_amount, status")
     .eq("order_number", orderId)
@@ -55,7 +59,7 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
     // order_group만 failed로 바꾸면 하위 orders가 pending에 방치돼 재고가 안 돌아온다
     // (handle_order_cancelled 트리거는 orders.status='cancelled' 전이에만 반응) —
     // failOrderGroup이 orders 취소까지 같이 처리한다
-    await failOrderGroup(client, orderGroup.id);
+    await failOrderGroup(db, orderGroup.id);
     trackServer(request, user.id, "payment_failed", { reason: "amount_mismatch" });
     return redirect("/carts?payment_error=" + encodeURIComponent("결제 금액이 일치하지 않습니다."));
   }
@@ -64,7 +68,7 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
   const confirmResult = await confirmPayment({ paymentKey, orderId, amount });
 
   if (!confirmResult.success) {
-    await failOrderGroup(client, orderGroup.id);
+    await failOrderGroup(db, orderGroup.id);
     trackServer(request, user.id, "payment_failed", { reason: "confirm_failed" });
     return redirect(
       "/carts?payment_error=" + encodeURIComponent(confirmResult.error ?? "결제 확인에 실패했습니다.")
@@ -76,7 +80,7 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
   const tossMethod = (paymentData?.method as string) ?? "";
   const paymentMethod = mapTossMethodToEnum(tossMethod);
 
-  await client
+  await db
     .from("order_groups")
     .update({
       status: "paid",
@@ -97,7 +101,7 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
   const easyPay = paymentData?.easyPay as Record<string, unknown> | null;
   const receipt = paymentData?.receipt as Record<string, unknown> | null;
 
-  await client.from("payments").insert({
+  await db.from("payments").insert({
     order_group_id: orderGroup.id,
     payment_key: paymentKey,
     order_id: orderId,

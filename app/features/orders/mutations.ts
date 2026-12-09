@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "~/supa-client";
 import type { OrderItem, ReturnReasonType, SellerOrderGroup } from "./types";
+import { groupOrderItemsBySeller } from "./types";
 import type { UserAddress } from "~/features/users/queries";
 import { isSkuOrderable } from "~/features/products/status";
 
@@ -35,35 +36,104 @@ interface CreateOrderParams {
 }
 
 /**
- * 주문 생성 직전 서버측 재검증 — 상세/장바구니를 열어둔 채 셀러가 상태를
- * 바꾸거나 재고가 소진돼도 그대로 결제가 통과되지 않도록 한다.
- * (readme/todo/product-sku-status-model.md §3 "SKU 단위 구매가능 판정")
+ * 화면이 보낸 주문 상품을 DB 값으로 다시 만든다 (가격·판매자·이미지·배송 정책).
+ *
+ * 화면에서 받은 값 중 믿는 것은 **SKU id와 수량뿐**이다. 가격·배송비를 폼 값 그대로 쓰면
+ * 요청을 조작해 1원 주문을 만들고 1원만 결제해도 결제 확인(주문 금액 = 결제 금액)을 통과한다.
+ * 상품 정보는 장바구니(getCartItems)와 같은 방식으로 읽어, 정상 사용자의 화면 금액과 일치시킨다.
+ *
+ * 함께 구매 가능 여부도 재검증한다 — 상세/장바구니를 열어둔 채 셀러가 상태를 바꾸거나
+ * 재고가 소진돼도 그대로 결제가 통과되지 않도록 (readme/todo/product-sku-status-model.md §3).
  */
-async function assertItemsOrderable(client: Client, items: OrderItem[]) {
-  const skuIds = [...new Set(items.map((item) => item.skuId))];
-  if (skuIds.length === 0) return;
+async function loadOrderItemsFromDb(client: Client, requested: OrderItem[]): Promise<OrderItem[]> {
+  if (requested.length === 0) throw new Error("주문할 상품이 없습니다.");
 
+  for (const item of requested) {
+    if (!Number.isInteger(item.quantity) || item.quantity < 1) {
+      throw new Error("주문 수량이 올바르지 않습니다.");
+    }
+  }
+
+  const skuIds = [...new Set(requested.map((item) => item.skuId))];
   const { data: skuRows, error } = await client
     .from("product_stock_keepings")
-    .select("id, status, stock, products!inner ( status )")
+    .select(
+      `
+      id,
+      sku_code,
+      options,
+      regular_price,
+      sale_price,
+      stock,
+      status,
+      products!inner (
+        id,
+        product_code,
+        name,
+        status,
+        admin_sellers!products_seller_id_admin_sellers_id_fk ( id, name, seller_code ),
+        product_images!product_images_product_id_products_id_fk ( url, type ),
+        product_deliveries!product_deliveries_product_id_products_id_fk (
+          shipping_fee_type,
+          shipping_fee,
+          free_shipping_condition
+        )
+      )
+    `
+    )
     .in("id", skuIds);
 
   if (error) throw error;
 
   const skuMap = new Map(skuRows.map((row) => [row.id, row]));
 
-  for (const item of items) {
+  // 화면이 보낸 순서를 유지한다 — 판매자별 배송비는 그룹 첫 상품의 배송 정책으로 계산하므로
+  // 순서가 바뀌면 화면 금액과 달라질 수 있다 (groupOrderItemsBySeller)
+  return requested.map((item) => {
     const row = skuMap.get(item.skuId);
     if (!row) {
-      throw new Error(`${item.product.name} 상품을 찾을 수 없습니다.`);
+      throw new Error(`${item.product?.name ?? "주문"} 상품을 찾을 수 없습니다.`);
     }
-    if (!isSkuOrderable(row.products.status, row)) {
-      throw new Error(`${item.product.name}은(는) 지금 구매할 수 없는 상품입니다.`);
+    const product = row.products;
+    if (!isSkuOrderable(product.status, row)) {
+      throw new Error(`${product.name}은(는) 지금 구매할 수 없는 상품입니다.`);
     }
     if (row.stock < item.quantity) {
-      throw new Error(`${item.product.name}의 재고가 부족합니다.`);
+      throw new Error(`${product.name}의 재고가 부족합니다.`);
     }
-  }
+
+    const delivery = product.product_deliveries[0];
+    return {
+      skuId: row.id,
+      quantity: item.quantity,
+      sku: {
+        skuCode: row.sku_code,
+        options: row.options as Record<string, string> | null,
+        regularPrice: row.regular_price ?? 0,
+        salePrice: row.sale_price ?? 0,
+      },
+      product: {
+        id: product.id,
+        productCode: product.product_code,
+        name: product.name,
+        mainImage: product.product_images.find((img) => img.type === "MAIN")?.url ?? null,
+      },
+      seller: product.admin_sellers
+        ? {
+            id: product.admin_sellers.id,
+            name: product.admin_sellers.name,
+            sellerCode: product.admin_sellers.seller_code,
+          }
+        : null,
+      delivery: delivery
+        ? {
+            shippingFeeType: delivery.shipping_fee_type,
+            shippingFee: delivery.shipping_fee,
+            freeShippingCondition: delivery.free_shipping_condition,
+          }
+        : null,
+    };
+  });
 }
 
 /**
@@ -72,14 +142,26 @@ async function assertItemsOrderable(client: Client, items: OrderItem[]) {
  * 2. 판매자별 orders 생성
  * 3. 각 order에 order_items 생성
  * 4. 각 order에 초기 delivery + delivery_items 생성
+ *
+ * ⚠️ client는 서버 전용(makeAdminClient)이어야 한다 — 호출부가 로그인 사용자를 확인하고 userId를 넘긴다.
  */
 export const createOrder = async (
   client: Client,
-  { userId, address, sellerGroups, deliveryMessage }: CreateOrderParams
+  { userId, address, sellerGroups: requestedGroups, deliveryMessage }: CreateOrderParams
 ) => {
-  // 상태/재고 재검증 — 통과 못하면 아래 order_group insert 전에 여기서 중단
-  const allItems = sellerGroups.flatMap((group) => group.items);
-  await assertItemsOrderable(client, allItems);
+  // 가격·배송비를 DB 값으로 다시 계산 (+ 상태/재고 재검증) — 화면 값은 SKU·수량만 사용
+  const dbItems = await loadOrderItemsFromDb(
+    client,
+    requestedGroups.flatMap((group) => group.items)
+  );
+  const sellerGroups = groupOrderItemsBySeller(dbItems);
+
+  // 화면에 보여준 금액과 다르면(그 사이 가격 변경, 또는 조작된 요청) 주문하지 않는다
+  const sumGroups = (groups: SellerOrderGroup[]) =>
+    groups.reduce((sum, g) => sum + g.subtotal + g.shippingFee, 0);
+  if (sumGroups(requestedGroups) !== sumGroups(sellerGroups)) {
+    throw new Error("상품 가격이나 배송비가 변경되었어요. 다시 확인 후 주문해 주세요.");
+  }
 
   const groupOrderNumber = generateOrderNumber();
 

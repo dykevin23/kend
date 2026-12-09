@@ -1,5 +1,6 @@
 import { trackServer } from "~/lib/analytics.server";
 import { makeSSRClient } from "~/supa-client";
+import { makeAdminClient } from "~/lib/supa-admin.server";
 import { createOrder, confirmPurchase, requestReturn } from "~/features/orders/mutations";
 import type { ReturnReasonType } from "~/features/orders/types";
 import { cancelOrderGroup } from "~/features/orders/mutations.server";
@@ -25,6 +26,10 @@ export const action = async ({ request }: Route.ActionArgs) => {
 
   const intent = formData.get("intent") as string;
 
+  // 주문·결제 상태 쓰기는 서버 권한으로만 (구매자 권한엔 주문 테이블 쓰기를 열지 않는다 — RLS 부록 A 원칙 1).
+  // 아래 함수들은 모두 user.id로 본인 주문인지 먼저 확인한다.
+  const db = makeAdminClient();
+
   if (intent === "create") {
     try {
       const addressJson = formData.get("address") as string;
@@ -36,7 +41,7 @@ export const action = async ({ request }: Route.ActionArgs) => {
       const sellerGroups: SellerOrderGroup[] = JSON.parse(sellerGroupsJson);
       const items: OrderItem[] = JSON.parse(itemsJson);
 
-      const result = await createOrder(client, {
+      const result = await createOrder(db, {
         userId: user.id,
         address,
         sellerGroups,
@@ -71,7 +76,7 @@ export const action = async ({ request }: Route.ActionArgs) => {
         return { success: false, error: "주문 정보가 없습니다." };
       }
 
-      const result = await cancelOrderGroup(client, {
+      const result = await cancelOrderGroup(db, {
         userId: user.id,
         orderGroupId,
         cancelReason,
@@ -96,7 +101,7 @@ export const action = async ({ request }: Route.ActionArgs) => {
         return { success: false, error: "상품 정보가 없습니다." };
       }
 
-      const result = await confirmPurchase(client, { userId: user.id, deliveryItemId });
+      const result = await confirmPurchase(db, { userId: user.id, deliveryItemId });
       trackServer(request, user.id, "purchase_confirmed", { count: 1 });
 
       return { success: true, deliveryItemId: result.deliveryItemId };
@@ -114,7 +119,7 @@ export const action = async ({ request }: Route.ActionArgs) => {
       }
 
       for (const deliveryItemId of deliveryItemIds) {
-        await confirmPurchase(client, { userId: user.id, deliveryItemId });
+        await confirmPurchase(db, { userId: user.id, deliveryItemId });
       }
       trackServer(request, user.id, "purchase_confirmed", { count: deliveryItemIds.length });
 
@@ -133,7 +138,7 @@ export const action = async ({ request }: Route.ActionArgs) => {
         return { success: false, error: "반품 신청 정보가 부족합니다." };
       }
 
-      const result = await requestReturn(client, {
+      const result = await requestReturn(db, {
         userId: user.id,
         deliveryItemId,
         reason,
