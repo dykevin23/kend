@@ -169,8 +169,10 @@
 ### 진행
 - ✅ A-3 내부 함수 실행 권한 회수 — dev·운영 적용, 공개 키 호출 401 확인 (`revoke_internal_function_access.sql`)
 - ✅ 주문 금액 서버 재계산 + 주문·결제 쓰기 서버 권한 전환 (kend `9a5ab70`) — 가격·배송비·수량 조작 거절 dev 시험 통과
-- 🟡 RLS 정책 dev 적용 (`app/sql/policies/rls_policies.sql`, kend `d9dff19`·`f61def4`) — 역할별 DB 시험 통과, **앱 흐름 테스트 대기** (kend 구매자 · seller 판매자/관리자)
-- 운영 미적용. 운영 순서: kend 코드 master → seller 코드 master → 운영 DB에 rls_policies.sql + get_growth_percentile_history.sql
+- ✅ RLS 정책 dev 적용 (`app/sql/policies/rls_policies.sql`, kend `d9dff19`·`f61def4`) — 역할별 DB 시험 + kend·seller 앱 흐름 테스트 통과 (12-10, 사용자)
+- ✅ 운영 적용 (12-10): seller master `1596d12` → 운영 DB rls_policies.sql(45/45 테이블, 정책 85) + get_growth_percentile_history.sql → kend master. 공개 키 비로그인 조회 차단 확인
+- 남은 확인: 구매확정·반품 신청 흐름(첫 배송완료 건), 운영 관리자 계정은 DB에서 role 지정 필요(회원이 직접 변경 불가)
+- 다음: D Storage 정책 → B 약관 동의
 
 ### seller 전달 (dev에서 지금 깨지는 곳 — 숨긴 칼럼 직접 조회)
 `admin_sellers`의 `bank_name`·`account_number`·`account_holder_name`·`rejection_reason`은 일반 조회 불가(칼럼 권한).
