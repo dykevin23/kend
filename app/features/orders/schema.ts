@@ -120,6 +120,18 @@ export const deliveryItemStatus = pgEnum("delivery_item_status", [
 ]);
 
 /**
+ * 주문 취소 주체 (2026-12 — 판매자 취소·SLA 자동취소 환불 누락 수정)
+ * - BUYER: 구매자 취소 (kend, 환불 후 상태 전환)
+ * - SELLER: 판매자 취소 (kend-seller, 상태만 바꾸고 환불은 kend가 트리거로 처리)
+ * - SYSTEM: SLA 자동취소 (expire_unconfirmed_orders / expire_unshipped_orders)
+ */
+export const orderCancelledBy = pgEnum("order_cancelled_by", [
+  "BUYER",
+  "SELLER",
+  "SYSTEM",
+]);
+
+/**
  * 반품/교환 사유 (Phase 2.5)
  * - CHANGE_OF_MIND: 단순변심 (반품배송비 구매자 부담)
  * - DEFECT: 상품하자 (반품배송비 판매자 부담)
@@ -320,6 +332,14 @@ export const orders = pgTable("orders", {
   seller_code: text().notNull(),
 
   confirmed_at: timestamp({ withTimezone: true }),
+
+  // 취소·환불 (2026-12). status='cancelled'인데 refunded_at이 비어 있고 결제된 묶음이면
+  // kend가 이 주문 금액(total_amount)을 Toss로 환불한다 — processCancelledOrderRefunds.
+  // 판매자는 cancel_reason만 수정 가능(칼럼 권한), refunded_at·refund_error는 서버만.
+  cancelled_by: orderCancelledBy(),
+  cancel_reason: text(),
+  refunded_at: timestamp({ withTimezone: true }),
+  refund_error: text(),
 
   created_at: timestamp({ withTimezone: true }).notNull().defaultNow(),
   updated_at: timestamp({ withTimezone: true }).notNull().defaultNow(),

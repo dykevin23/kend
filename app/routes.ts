@@ -59,7 +59,11 @@ export default [
     route("/fail", "features/payments/pages/payment-fail-page.tsx"),
   ]),
   ...prefix("api/cron", [
-    route("/process-returns", "features/orders/pages/process-returns-cron.ts"),
+    route("/process-refunds", "features/orders/pages/process-refunds-cron.ts"),
+    // 옛 주소 — 운영 DB 트리거·크론을 새 주소로 바꾸기 전까지 유지 (같은 처리)
+    route("/process-returns", "features/orders/pages/process-refunds-cron.ts", {
+      id: "cron-process-returns-legacy",
+    }),
   ]),
   route("/terms", "common/pages/terms-page.tsx"),
   route("/privacy", "common/pages/privacy-page.tsx"),

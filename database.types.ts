@@ -1018,12 +1018,16 @@ export type Database = {
       }
       orders: {
         Row: {
+          cancel_reason: string | null
+          cancelled_by: Database["public"]["Enums"]["order_cancelled_by"] | null
           confirmed_at: string | null
           created_at: string
           id: string
           order_group_id: string
           order_number: string
           product_amount: number
+          refund_error: string | null
+          refunded_at: string | null
           seller_code: string
           seller_id: string
           seller_name: string
@@ -1034,12 +1038,18 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          cancel_reason?: string | null
+          cancelled_by?:
+            | Database["public"]["Enums"]["order_cancelled_by"]
+            | null
           confirmed_at?: string | null
           created_at?: string
           id?: string
           order_group_id: string
           order_number: string
           product_amount: number
+          refund_error?: string | null
+          refunded_at?: string | null
           seller_code: string
           seller_id: string
           seller_name: string
@@ -1049,12 +1059,18 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          cancel_reason?: string | null
+          cancelled_by?:
+            | Database["public"]["Enums"]["order_cancelled_by"]
+            | null
           confirmed_at?: string | null
           created_at?: string
           id?: string
           order_group_id?: string
           order_number?: string
           product_amount?: number
+          refund_error?: string | null
+          refunded_at?: string | null
           seller_code?: string
           seller_id?: string
           seller_name?: string
@@ -2322,6 +2338,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      call_process_refunds: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       call_process_returns: {
         Args: Record<PropertyKey, never>
         Returns: undefined
@@ -2475,6 +2495,7 @@ export type Database = {
         | "order_refunded"
         | "return_approved"
         | "inquiry_answered"
+      order_cancelled_by: "BUYER" | "SELLER" | "SYSTEM"
       order_group_status:
         | "payment_in_progress"
         | "payment_pending"
@@ -2703,6 +2724,7 @@ export const Constants = {
         "return_approved",
         "inquiry_answered",
       ],
+      order_cancelled_by: ["BUYER", "SELLER", "SYSTEM"],
       order_group_status: [
         "payment_in_progress",
         "payment_pending",

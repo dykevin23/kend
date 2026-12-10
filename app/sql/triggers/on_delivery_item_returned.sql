@@ -6,9 +6,10 @@
 --   함수가 콜드 스타트하며 CPU를 써서 2026-12-08 Hobby 한도 초과로 계정이 정지됐다.
 --
 -- 흐름: kend-seller가 반품을 최종 승인 → delivery_items.status = 'returned'
---   → 이 트리거(문장 단위, 승인 1건이든 여러 건이든 1회) → call_process_returns() → pg_net
---   → kend /api/cron/process-returns → processApprovedReturns()가 'returned' + 미환불 건 전부 처리
---   호출이 실패한 건은 하루 1회 보조 크론(schedule_process_returns.sql)이 다시 처리한다.
+--   → 이 트리거(문장 단위, 승인 1건이든 여러 건이든 1회) → call_process_refunds() → pg_net
+--   → kend /api/cron/process-refunds → processApprovedReturns()가 'returned' + 미환불 건 전부 처리
+--   (같은 호출에서 판매자 취소·자동취소 환불도 처리 — on_order_cancelled_refund.sql)
+--   호출이 실패한 건은 하루 1회 보조 크론(schedule_process_refunds.sql)이 다시 처리한다.
 --
 -- DB 트리거라 seller 코드든 SQL이든 어떤 경로로 'returned'가 되어도 호출이 빠지지 않는다
 -- (예전 폴링을 택한 이유 — "seller가 kend 호출을 빠뜨리는 실수" 방지 — 를 그대로 유지).
@@ -24,8 +25,8 @@
 
 CREATE EXTENSION IF NOT EXISTS pg_net WITH SCHEMA extensions;
 
--- 트리거와 보조 크론이 같이 쓰는 호출 함수
-CREATE OR REPLACE FUNCTION public.call_process_returns()
+-- 트리거와 보조 크론이 같이 쓰는 호출 함수 (2026-12: 반품 + 판매자 취소·자동취소 환불을 한 주소에서 처리)
+CREATE OR REPLACE FUNCTION public.call_process_refunds()
 RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -38,12 +39,12 @@ BEGIN
   SELECT decrypted_secret INTO v_url FROM vault.decrypted_secrets WHERE name = 'kend_app_url';
   SELECT decrypted_secret INTO v_secret FROM vault.decrypted_secrets WHERE name = 'cron_secret';
   IF v_url IS NULL OR v_secret IS NULL THEN
-    RAISE WARNING 'call_process_returns: vault kend_app_url/cron_secret 없음';
+    RAISE WARNING 'call_process_refunds: vault kend_app_url/cron_secret 없음';
     RETURN;
   END IF;
 
   PERFORM net.http_post(
-    url := v_url || '/api/cron/process-returns',
+    url := v_url || '/api/cron/process-refunds',
     headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', v_secret),
     body := '{}'::jsonb,
     -- 콜드 스타트 + Toss 환불 호출까지 기다린다 (기본 대기 시간은 짧아 중간에 끊길 수 있음)
@@ -51,6 +52,16 @@ BEGIN
   );
 END;
 $$;
+
+REVOKE ALL ON FUNCTION public.call_process_refunds() FROM PUBLIC, anon, authenticated;
+
+-- 옛 이름 — 새 SQL 적용 전 등록된 크론이 부르고 있을 수 있어 같은 호출로 넘긴다
+CREATE OR REPLACE FUNCTION public.call_process_returns()
+RETURNS void
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+AS $$ SELECT public.call_process_refunds(); $$;
 
 REVOKE ALL ON FUNCTION public.call_process_returns() FROM PUBLIC, anon, authenticated;
 
@@ -69,7 +80,7 @@ BEGIN
      WHERE n.status = 'returned'
        AND o.status IS DISTINCT FROM 'returned'
   ) THEN
-    PERFORM call_process_returns();
+    PERFORM call_process_refunds();
   END IF;
   RETURN NULL;
 EXCEPTION WHEN OTHERS THEN

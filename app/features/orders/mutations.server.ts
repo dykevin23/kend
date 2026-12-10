@@ -58,11 +58,13 @@ const applyCancellationToDb = async (
     orderIds,
     paymentKey,
     paymentData,
+    cancelReason,
   }: {
     orderGroupId: string;
     orderIds: string[];
     paymentKey: string;
     paymentData?: Record<string, unknown>;
+    cancelReason: string;
   }
 ) => {
   // 배송 전 구매자 취소는 cancelled. (반품 환불용 refunded 와 구분해서 기록)
@@ -72,9 +74,17 @@ const applyCancellationToDb = async (
     .eq("id", orderGroupId);
 
   if (orderIds.length > 0) {
+    // 환불을 이미 마친 뒤라 refunded_at을 같은 update에 기록한다 — 판매자·자동취소 환불 트리거
+    // (on_order_cancelled_refund.sql)가 이 건을 "환불할 것 없음"으로 보고 다시 환불하지 않게.
     await client
       .from("orders")
-      .update({ status: "cancelled" })
+      .update({
+        status: "cancelled",
+        cancelled_by: "BUYER",
+        cancel_reason: cancelReason,
+        refunded_at: new Date().toISOString(),
+        refund_error: null,
+      })
       .in("id", orderIds);
 
     // delivery_items 는 부분취소/교환의 기준 단위 → 함께 취소 처리
@@ -159,6 +169,7 @@ export const cancelOrderGroup = async (
     orderIds: orderGroup.orders.map((order) => order.id),
     paymentKey: orderGroup.payment_key,
     paymentData: result.data,
+    cancelReason,
   });
 
   return {
@@ -177,7 +188,7 @@ export const cancelOrderGroup = async (
  *
  * 호출 시점 (2026-12 변경 — 10분 폴링이 Vercel CPU를 소진해 계정 정지된 뒤):
  * - 즉시: delivery_items가 'returned'로 바뀌는 순간 DB 트리거가 호출 (app/sql/triggers/on_delivery_item_returned.sql)
- * - 보조: 하루 1회 크론 — 트리거 호출이 실패한 건 재처리 (app/sql/functions/schedule_process_returns.sql)
+ * - 보조: 하루 1회 크론 — 트리거 호출이 실패한 건 재처리 (app/sql/functions/schedule_process_refunds.sql)
  * DB 트리거라 seller 코드든 SQL이든 어떤 경로로 승인돼도 호출이 빠지지 않는다.
  *
  * 개별 건이 실패해도 나머지 건 처리를 막지 않고, 실패 건은 다음 호출에 재시도된다
@@ -283,6 +294,168 @@ export const processApprovedReturns = async () => {
         })
         .eq("id", orderGroup.id);
     }
+
+    processed++;
+  }
+
+  return { processed, failed };
+};
+
+/**
+ * 판매자 취소·SLA 자동취소 건 환불 (2026-12 — P0-1 환불 누락 수정)
+ *
+ * kend-seller(판매자 취소)와 pg_cron(expire_unconfirmed_orders / expire_unshipped_orders)은
+ * orders.status만 'cancelled'로 바꾼다 — Toss 시크릿 키가 kend에만 있어 환불은 여기서 한다.
+ * 재고 복원·묶음 승격은 기존 handle_order_cancelled 트리거가 이미 처리한다.
+ *
+ * 대상: status='cancelled' AND refunded_at IS NULL, 결제가 된 묶음만
+ *   (failed·payment_in_progress·payment_pending 묶음은 결제 전 정리라 환불할 돈이 없다 — failOrderGroup 등)
+ * 금액: 그 주문의 total_amount (상품 + 그 판매자 배송비, 플랫폼 무료배송이면 0원 그대로)
+ *   남은 결제 잔액과 같으면 전액 취소 API, 작으면 부분 취소 (부분 취소가 안 되는 결제수단 대비 — C072)
+ *
+ * 호출 시점은 반품 환불과 같다: 취소 즉시 DB 트리거 → /api/cron/process-refunds, 실패 건은 하루 1회 보조 크론.
+ * 이중 환불 방지: Toss idempotencyKey(cancel-order-{id}) + refunded_at "비어 있을 때만" 기록.
+ */
+export const processCancelledOrderRefunds = async () => {
+  const adminClient = createClient<Database>(
+    process.env.SUPABASE_URL!,
+    process.env.SUPABASE_SECRET_KEY!
+  );
+
+  const { data: pendingOrders, error } = await adminClient
+    .from("orders")
+    .select(
+      `
+      id,
+      order_number,
+      total_amount,
+      cancelled_by,
+      cancel_reason,
+      order_group_id,
+      order_groups!inner ( id, status, payment_key )
+    `
+    )
+    .eq("status", "cancelled")
+    .is("refunded_at", null)
+    .not("order_groups.status", "in", "(payment_in_progress,payment_pending,failed)");
+
+  if (error) throw error;
+
+  let processed = 0;
+  let failed = 0;
+
+  for (const order of pendingOrders ?? []) {
+    const orderGroup = order.order_groups;
+
+    const recordError = async (message: string) => {
+      console.error(`취소 환불 실패 (order ${order.order_number}): ${message}`);
+      await adminClient.from("orders").update({ refund_error: message }).eq("id", order.id);
+      failed++;
+    };
+
+    if (!orderGroup.payment_key) {
+      await recordError("결제 정보(payment_key) 없음");
+      continue;
+    }
+
+    // 0원 주문(전액 할인 등)은 환불할 금액이 없다 — 완료로만 기록
+    if (order.total_amount <= 0) {
+      await adminClient
+        .from("orders")
+        .update({ refunded_at: new Date().toISOString(), refund_error: null })
+        .eq("id", order.id)
+        .is("refunded_at", null);
+      processed++;
+      continue;
+    }
+
+    // 남은 결제 잔액 — 마지막 Toss 응답(balanceAmount), 없으면 결제 금액
+    const { data: payment } = await adminClient
+      .from("payments")
+      .select("total_amount, raw_response")
+      .eq("payment_key", orderGroup.payment_key)
+      .maybeSingle();
+    const raw = (payment?.raw_response ?? {}) as { balanceAmount?: number };
+    const balance = raw.balanceAmount ?? payment?.total_amount ?? null;
+    const isWholeBalance = balance !== null && order.total_amount >= balance;
+
+    const reason =
+      order.cancel_reason ??
+      (order.cancelled_by === "SYSTEM" ? "판매자 처리 지연으로 자동 취소" : "판매자 주문 취소");
+
+    const result = await cancelPayment({
+      paymentKey: orderGroup.payment_key,
+      cancelReason: reason,
+      // 잔액 전부면 전액 취소 API(부분 취소를 지원하지 않는 결제수단도 처리됨), 아니면 이 주문 금액만
+      cancelAmount: isWholeBalance ? undefined : order.total_amount,
+      idempotencyKey: `cancel-order-${order.id}`,
+    });
+
+    if (!result.success) {
+      await recordError(result.error ?? "결제 취소 실패");
+      continue;
+    }
+
+    // 환불 완료 기록은 "아직 비어 있을 때만" — 트리거·보조 크론이 동시에 돌아도 한 쪽만 아래 정리를 한다
+    const { data: claimed, error: claimError } = await adminClient
+      .from("orders")
+      .update({
+        refunded_at: new Date().toISOString(),
+        refund_error: null,
+        cancelled_by: order.cancelled_by ?? "SELLER",
+        cancel_reason: reason,
+      })
+      .eq("id", order.id)
+      .is("refunded_at", null)
+      .select("id");
+
+    if (claimError) {
+      // Toss 환불은 됐는데 기록 실패 — 다음 실행에서 같은 idempotencyKey로 재시도되어 기록된다
+      console.error(`취소 환불 기록 실패 (order ${order.order_number}): ${claimError.message}`);
+      failed++;
+      continue;
+    }
+    if (!claimed || claimed.length === 0) continue; // 다른 실행이 먼저 처리함
+
+    // 결제 상세 갱신 — 다음 부분 취소의 잔액 판단에 쓰인다
+    const paymentData = result.data as Record<string, unknown> | undefined;
+    if (paymentData) {
+      await adminClient
+        .from("payments")
+        .update({
+          status: (paymentData.status as string) ?? "PARTIAL_CANCELED",
+          raw_response: paymentData as Json,
+        })
+        .eq("payment_key", orderGroup.payment_key);
+    }
+
+    // 배송 아이템도 취소로 (구매자 취소와 같게 — 정산·주문 화면이 delivery_items 기준)
+    const { data: deliveries } = await adminClient
+      .from("deliveries")
+      .select("id")
+      .eq("order_id", order.id);
+    const deliveryIds = (deliveries ?? []).map((delivery) => delivery.id);
+    if (deliveryIds.length > 0) {
+      await adminClient
+        .from("delivery_items")
+        .update({ status: "cancelled" })
+        .in("delivery_id", deliveryIds)
+        .eq("status", "normal");
+    }
+
+    // 묶음 상태: 모두 취소면 cancelled, 남은 주문이 있으면 partially_refunded.
+    // (handle_order_cancelled 트리거는 paid일 때만 승격해서, 이미 일부 환불된 묶음의 마지막 취소를 못 잡는다)
+    const { count: activeOrders } = await adminClient
+      .from("orders")
+      .select("id", { count: "exact", head: true })
+      .eq("order_group_id", order.order_group_id)
+      .neq("status", "cancelled");
+
+    await adminClient
+      .from("order_groups")
+      .update({ status: activeOrders === 0 ? "cancelled" : "partially_refunded" })
+      .eq("id", orderGroup.id)
+      .in("status", ["paid", "partially_refunded", "cancelled"]);
 
     processed++;
   }

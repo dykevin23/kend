@@ -11,6 +11,9 @@
 -- 취소는 orders.status='cancelled'만 하면 되고, 기존 handle_order_cancelled
 -- 트리거가 재고 복원 + 그룹 승격을 그대로 처리한다.
 --
+-- 2026-12: cancelled_by·cancel_reason 기록 — Toss 환불은 on_order_cancelled_refund.sql 트리거가
+-- kend를 호출해 처리한다 (예전엔 상태만 바꿔 환불이 빠졌음).
+--
 -- Supabase SQL Editor에서 실행
 -- ============================================================
 
@@ -25,6 +28,8 @@ DECLARE
 BEGIN
   UPDATE orders
      SET status = 'cancelled',
+         cancelled_by = 'SYSTEM',
+         cancel_reason = '판매자 미발송 3일 자동 취소',
          updated_at = now()
    WHERE status IN ('confirmed', 'preparing')
      AND confirmed_at IS NOT NULL

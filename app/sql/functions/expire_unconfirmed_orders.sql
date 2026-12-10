@@ -9,6 +9,9 @@
 -- 발송(확인 이후 실제 배송준비→발송) SLA는 별도 함수로 분리 예정
 -- (일수 미정, 결정되면 추가).
 --
+-- 2026-12: cancelled_by·cancel_reason 기록 — Toss 환불은 on_order_cancelled_refund.sql 트리거가
+-- kend를 호출해 처리한다 (예전엔 상태만 바꿔 환불이 빠졌음).
+--
 -- Supabase SQL Editor에서 실행
 -- ============================================================
 
@@ -23,6 +26,8 @@ DECLARE
 BEGIN
   UPDATE orders
      SET status = 'cancelled',
+         cancelled_by = 'SYSTEM',
+         cancel_reason = '판매자 미확인 3일 자동 취소',
          updated_at = now()
    WHERE status = 'pending'
      AND created_at < now() - interval '3 days';

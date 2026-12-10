@@ -422,7 +422,7 @@ GRANT SELECT (id, seller_code, bizr_no, name, representative_name, zone_code, ad
 -- 판매자가 바꾸는 칼럼만 (금액·환불·구매확정 칼럼 보호). 구매자는 이 테이블들에 UPDATE 정책 자체가 없다.
 REVOKE UPDATE ON public.orders, public.deliveries, public.delivery_items, public.reviews, public.inquiries
   FROM anon, authenticated;
-GRANT UPDATE (status, confirmed_at, updated_at) ON public.orders TO authenticated;
+GRANT UPDATE (status, confirmed_at, cancel_reason, updated_at) ON public.orders TO authenticated;  -- cancel_reason: 판매자 취소 사유 (2026-12)
 GRANT UPDATE (status, courier, tracking_number, shipped_at, delivered_at, updated_at) ON public.deliveries TO authenticated;
 GRANT UPDATE (status, reject_reason, return_approved_at, return_received_at, updated_at) ON public.delivery_items TO authenticated;
 GRANT UPDATE (seller_reply, seller_replied_at) ON public.reviews TO authenticated;
