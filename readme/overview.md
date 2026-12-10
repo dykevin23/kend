@@ -29,7 +29,7 @@
 - 2026-12-09: **주문 금액 서버 재계산 + 주문·결제 서버 쓰기 + 내부 함수 권한 회수** ✅
 - 2026-12-08: **반품 환불 승인 즉시 트리거 + 하루 1회 보조 크론** — 운영 호출 확인 ✅
 - 2026-12-07: **탈퇴 시 거래기록 보관·진행 중 주문 탈퇴 차단** — dev·운영, 탈퇴 테스트 ✅
-- 2026-11-30: **Apple 토큰 철회 · 네이버 state CSRF** ✅ / 통신판매업 신고번호·중개자 고지·상품 상세 판매자 정보(운영 반영)
+- 2026-11-30: **Apple 토큰 철회 · 네이버 state CSRF · 통신판매업 신고번호·중개자 고지·상품 상세 판매자 정보** ✅
 - 2026-11-25: **앱 푸시 알림 운영 적용** — 빌드 28 수신·탭 이동 ✅
 
 > 상세: [changelog-kend.md](./changelog-kend.md)
@@ -43,7 +43,7 @@
 | [launch-data-protection-plan](./active/launch-data-protection-plan.md) | A RLS·C 탈퇴 보관 운영 완료. 남은 것: **D Storage 정책** → **B 약관 동의·버전 관리**(seller 관리 화면 포함) |
 | [posthog-analytics-plan](./active/posthog-analytics-plan.md) | 이벤트 운영 반영, 구매 퍼널 한 바퀴 테스트 대기 |
 | [environment-separation-plan](./active/environment-separation-plan.md) | E RLS 완료. 남은 것: F 라이브 결제 검증(void 포함) · G 운영 메일 SMTP |
-| [push-notification-plan](./active/push-notification-plan.md) | iOS 운영 완료. 권한 방식 변경 운영 반영(확인 기록 없음), Android(FCM)는 Android 출시 때 |
+| [push-notification-plan](./active/push-notification-plan.md) | iOS 운영 완료·권한 방식 변경 확인 ✅. Android(FCM)는 Android 출시 때 — 정리 후 archive 후보 |
 | [web-access-policy](./active/web-access-policy.md) | 2단계 PC·모바일 브라우저 차단(운영만) 미착수 |
 | 교환(exchange) | 정책 미정 — `feature/exchange-policy`·seller `docs/exchange-flow-design-b6` 보존 |
 
