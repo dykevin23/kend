@@ -27,13 +27,13 @@ export const isProductLiked = async (
  * 상품의 좋아요 수 조회
  */
 export const getProductLikeCount = async (client: Client, productId: string) => {
-  const { count, error } = await client
-    .from("product_likes")
-    .select("*", { count: "exact", head: true })
-    .eq("product_id", productId);
+  // product_likes는 RLS로 본인 행만 보이므로 전체 개수는 집계 함수로
+  const { data, error } = await client.rpc("get_product_like_count", {
+    p_product_id: productId,
+  });
 
   if (error) throw error;
-  return count ?? 0;
+  return data ?? 0;
 };
 
 /**

@@ -4,22 +4,29 @@ import type { Database } from "~/supa-client";
 type Client = SupabaseClient<Database>;
 
 /**
- * 사용자 프로필 조회
+ * 사용자 프로필 조회 (로그인한 본인)
+ *
+ * 전화번호는 profiles.phone 칼럼 권한이 막혀 있어 본인 전용 함수 get_my_phone()으로 읽는다
+ * (리뷰 작성자 등 다른 회원 행이 보이는 경우에도 번호는 노출되지 않게 — RLS 부록 A).
  */
 export const getUserProfile = async (client: Client, userId: string) => {
-  const { data, error } = await client
-    .from("profiles")
-    .select("profile_id, nickname, username, phone, avatar, introduction, comment")
-    .eq("profile_id", userId)
-    .single();
+  const [{ data, error }, { data: phone, error: phoneError }] = await Promise.all([
+    client
+      .from("profiles")
+      .select("profile_id, nickname, username, avatar, introduction, comment")
+      .eq("profile_id", userId)
+      .single(),
+    client.rpc("get_my_phone"),
+  ]);
 
   if (error) throw error;
+  if (phoneError) throw phoneError;
 
   return {
     id: data.profile_id,
     nickname: data.nickname,
     username: data.username,
-    phone: data.phone,
+    phone: phone ?? null,
     avatar: data.avatar,
     introduction: data.introduction,
     comment: data.comment,

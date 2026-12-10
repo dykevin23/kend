@@ -54,6 +54,13 @@ export type Database = {
             foreignKeyName: "admin_seller_address_seller_id_admin_sellers_id_fk"
             columns: ["seller_id"]
             isOneToOne: false
+            referencedRelation: "admin_seller_payouts"
+            referencedColumns: ["seller_id"]
+          },
+          {
+            foreignKeyName: "admin_seller_address_seller_id_admin_sellers_id_fk"
+            columns: ["seller_id"]
+            isOneToOne: false
             referencedRelation: "admin_sellers"
             referencedColumns: ["id"]
           },
@@ -90,6 +97,13 @@ export type Database = {
           user_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "admin_seller_members_seller_id_admin_sellers_id_fk"
+            columns: ["seller_id"]
+            isOneToOne: false
+            referencedRelation: "admin_seller_payouts"
+            referencedColumns: ["seller_id"]
+          },
           {
             foreignKeyName: "admin_seller_members_seller_id_admin_sellers_id_fk"
             columns: ["seller_id"]
@@ -1061,6 +1075,13 @@ export type Database = {
             foreignKeyName: "orders_seller_id_admin_sellers_id_fk"
             columns: ["seller_id"]
             isOneToOne: false
+            referencedRelation: "admin_seller_payouts"
+            referencedColumns: ["seller_id"]
+          },
+          {
+            foreignKeyName: "orders_seller_id_admin_sellers_id_fk"
+            columns: ["seller_id"]
+            isOneToOne: false
             referencedRelation: "admin_sellers"
             referencedColumns: ["id"]
           },
@@ -1632,6 +1653,13 @@ export type Database = {
             foreignKeyName: "products_seller_id_admin_sellers_id_fk"
             columns: ["seller_id"]
             isOneToOne: false
+            referencedRelation: "admin_seller_payouts"
+            referencedColumns: ["seller_id"]
+          },
+          {
+            foreignKeyName: "products_seller_id_admin_sellers_id_fk"
+            columns: ["seller_id"]
+            isOneToOne: false
             referencedRelation: "admin_sellers"
             referencedColumns: ["id"]
           },
@@ -1853,6 +1881,13 @@ export type Database = {
             foreignKeyName: "seller_banners_seller_id_admin_sellers_id_fk"
             columns: ["seller_id"]
             isOneToOne: false
+            referencedRelation: "admin_seller_payouts"
+            referencedColumns: ["seller_id"]
+          },
+          {
+            foreignKeyName: "seller_banners_seller_id_admin_sellers_id_fk"
+            columns: ["seller_id"]
+            isOneToOne: false
             referencedRelation: "admin_sellers"
             referencedColumns: ["id"]
           },
@@ -1895,6 +1930,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "hashtags"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "seller_hashtags_seller_id_admin_sellers_id_fk"
+            columns: ["seller_id"]
+            isOneToOne: false
+            referencedRelation: "admin_seller_payouts"
+            referencedColumns: ["seller_id"]
           },
           {
             foreignKeyName: "seller_hashtags_seller_id_admin_sellers_id_fk"
@@ -1961,6 +2003,13 @@ export type Database = {
             foreignKeyName: "settlement_items_seller_id_admin_sellers_id_fk"
             columns: ["seller_id"]
             isOneToOne: false
+            referencedRelation: "admin_seller_payouts"
+            referencedColumns: ["seller_id"]
+          },
+          {
+            foreignKeyName: "settlement_items_seller_id_admin_sellers_id_fk"
+            columns: ["seller_id"]
+            isOneToOne: false
             referencedRelation: "admin_sellers"
             referencedColumns: ["id"]
           },
@@ -1991,6 +2040,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "store_likes_seller_id_admin_sellers_id_fk"
+            columns: ["seller_id"]
+            isOneToOne: false
+            referencedRelation: "admin_seller_payouts"
+            referencedColumns: ["seller_id"]
+          },
           {
             foreignKeyName: "store_likes_seller_id_admin_sellers_id_fk"
             columns: ["seller_id"]
@@ -2139,6 +2195,34 @@ export type Database = {
       }
     }
     Views: {
+      admin_seller_payouts: {
+        Row: {
+          account_holder_name: string | null
+          account_number: string | null
+          bank_name: string | null
+          name: string | null
+          seller_code: string | null
+          seller_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          account_holder_name?: string | null
+          account_number?: string | null
+          bank_name?: string | null
+          name?: string | null
+          seller_code?: string | null
+          seller_id?: string | null
+        }
+        Update: {
+          account_holder_name?: string | null
+          account_number?: string | null
+          bank_name?: string | null
+          name?: string | null
+          seller_code?: string | null
+          seller_id?: string | null
+        }
+        Relationships: []
+      }
       seller_information_view: {
         Row: {
           account_holder_name: string | null
@@ -2185,7 +2269,26 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      call_process_returns: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       call_send_push: { Args: Record<PropertyKey, never>; Returns: undefined }
+      can_create_review: {
+        Args: { p_delivery_item_id: string; p_product_id: string }
+        Returns: boolean
+      }
+      can_join_seller: { Args: { p_seller_id: string }; Returns: boolean }
+      can_read_delivery: { Args: { p_delivery_id: string }; Returns: boolean }
+      can_read_order: { Args: { p_order_id: string }; Returns: boolean }
+      can_read_order_item: {
+        Args: { p_order_item_id: string }
+        Returns: boolean
+      }
+      can_register_seller: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       claim_pending_notifications: {
         Args: { p_limit?: number }
         Returns: {
@@ -2232,10 +2335,34 @@ export type Database = {
           value: number
         }[]
       }
+      get_my_phone: { Args: Record<PropertyKey, never>; Returns: string }
+      get_product_like_count: {
+        Args: { p_product_id: string }
+        Returns: number
+      }
       increment_stock: {
         Args: { p_quantity: number; p_sku_id: string }
         Returns: undefined
       }
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_profile_visible: { Args: { p_profile_id: string }; Returns: boolean }
+      is_seller_of_delivery: {
+        Args: { p_delivery_id: string }
+        Returns: boolean
+      }
+      is_seller_of_order: { Args: { p_order_id: string }; Returns: boolean }
+      is_seller_of_order_group: {
+        Args: { p_order_group_id: string }
+        Returns: boolean
+      }
+      is_seller_of_order_item: {
+        Args: { p_order_item_id: string }
+        Returns: boolean
+      }
+      is_seller_of_product: { Args: { p_product_id: string }; Returns: boolean }
+      my_seller_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
+      owns_order_group: { Args: { p_order_group_id: string }; Returns: boolean }
+      owns_order_item: { Args: { p_order_item_id: string }; Returns: boolean }
       register_push_token: {
         Args: { p_platform: string; p_token: string }
         Returns: undefined

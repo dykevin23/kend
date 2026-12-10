@@ -30,11 +30,13 @@ DECLARE
   v_gender     child_gender;
   v_birth_date DATE;
 BEGIN
-  -- 자녀의 성별·생년월일 조회
+  -- 자녀의 성별·생년월일 조회 — 본인 자녀만 (SECURITY DEFINER라 RLS를 거치지 않으므로 직접 확인,
+  -- 다른 회원의 자녀 id면 v_gender가 NULL → 아래에서 빈 결과로 종료). 2026-12 데이터 보호 묶음 원칙 3
   SELECT c.gender, c.birth_date
     INTO v_gender, v_birth_date
     FROM children c
-   WHERE c.id = p_child_id;
+   WHERE c.id = p_child_id
+     AND c.user_id = auth.uid();
 
   IF v_gender IS NULL OR v_birth_date IS NULL THEN
     RETURN;
