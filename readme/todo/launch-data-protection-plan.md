@@ -161,3 +161,30 @@
 
 - 크론·서버 전용 함수 실행 권한 회수: `increment_stock`, `expire_pending_orders`, `expire_unconfirmed_orders`, `expire_unshipped_orders`, `auto_confirm_purchase`, `calculate_monthly_settlements` → 현재 코드가 사용자 권한으로 부르지 않음 확인됨
 - `decrement_stock`·`get_growth_percentile_history`는 anon만 회수 (로그인 사용자 호출은 A-2 이후 정리)
+
+---
+
+## 부록 B. 진행 기록 · seller 전달 사항 (2026-12-10)
+
+### 진행
+- ✅ A-3 내부 함수 실행 권한 회수 — dev·운영 적용, 공개 키 호출 401 확인 (`revoke_internal_function_access.sql`)
+- ✅ 주문 금액 서버 재계산 + 주문·결제 쓰기 서버 권한 전환 (kend `9a5ab70`) — 가격·배송비·수량 조작 거절 dev 시험 통과
+- 🟡 RLS 정책 dev 적용 (`app/sql/policies/rls_policies.sql`, kend `d9dff19`·`f61def4`) — 역할별 DB 시험 통과, **앱 흐름 테스트 대기** (kend 구매자 · seller 판매자/관리자)
+- 운영 미적용. 운영 순서: kend 코드 master → seller 코드 master → 운영 DB에 rls_policies.sql + get_growth_percentile_history.sql
+
+### seller 전달 (dev에서 지금 깨지는 곳 — 숨긴 칼럼 직접 조회)
+`admin_sellers`의 `bank_name`·`account_number`·`account_holder_name`·`rejection_reason`은 일반 조회 불가(칼럼 권한).
+전체 칼럼은 새 뷰 **`admin_sellers_private`** (관리자 = 모든 판매사, 판매자 = 자기 판매사)로 읽는다.
+
+| 파일 | 지금 | 바꿀 것 |
+|------|------|---------|
+| `features/seller/queries.ts` 판매자 승인 목록(관리자) | `from("admin_sellers").select("*")` | `from("admin_sellers_private").select("*")` |
+| `features/settlements/queries.ts:89` 정산 상세(관리자) | embed `admin_sellers(seller_code, name, bank_name, account_number, account_holder_name)` | embed는 `seller_code, name`만, 계좌는 `admin_sellers_private`에서 `seller_id`로 별도 조회 |
+| `features/settlements/queries.ts:303` 정산 상세(판매자) | embed `admin_sellers(bank_name, …)` | 같은 방식 (판매자는 자기 행만 나옴) |
+
+함께:
+- `npm run db:typegen` (kend가 dev DB 기준으로 재생성함 — 새 뷰·함수, `order_groups`/`inquiries`/`reviews.user_id` nullable)
+- 탈퇴 회원(`user_id` NULL) 문의·리뷰 작성자 표시: "-" → **"탈퇴한 회원"**
+- 판매사 등록은 지금 코드 그대로 동작 (정책: 판매자 역할 + 아직 소속 없음 + 멤버 없는 판매사에 본인만)
+- 판매자는 주문·배송·배송상품의 상태/송장/반품 처리 칼럼만 수정 가능 — 금액·`refunded_at`·`purchase_confirmed_at` 수정 시 권한 오류(정상)
+- 테스트: 판매자 A가 판매자 B 주문·상품·정산 안 보이는지, 승인 목록·정산 상세(관리자/판매자), 주문 확인→발송→반품 승인, 리뷰 답글, 문의 답변, 상품 등록·수정, 신규 판매자 가입·재신청
