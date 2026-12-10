@@ -412,7 +412,7 @@ GRANT SELECT (profile_id, nickname, username, avatar, introduction, comment, rol
 GRANT UPDATE (nickname, username, avatar, introduction, comment, phone, updated_at)
   ON public.profiles TO authenticated;
 
--- admin_sellers: 계좌·반려사유는 일반 조회에서 제외 (판매사 본인은 seller_information_view, 관리자는 admin_seller_payouts)
+-- admin_sellers: 계좌·반려사유는 일반 조회에서 제외 (전체 칼럼은 admin_sellers_private 뷰 — 관리자는 전체, 판매사는 자기 행)
 REVOKE SELECT ON public.admin_sellers FROM anon, authenticated;
 GRANT SELECT (id, seller_code, bizr_no, name, representative_name, zone_code, address, address_detail,
               business, domain_id, created_at, updated_at, status, cs_phone, cs_email,
@@ -428,13 +428,15 @@ GRANT UPDATE (status, reject_reason, return_approved_at, return_received_at, upd
 GRANT UPDATE (seller_reply, seller_replied_at) ON public.reviews TO authenticated;
 GRANT UPDATE (status, answer, answered_at, updated_at) ON public.inquiries TO authenticated;
 
--- 관리자 정산 화면용 판매사 계좌 (소유자 권한 뷰 — 관리자만 행이 나옴)
-CREATE OR REPLACE VIEW public.admin_seller_payouts AS
-  SELECT id AS seller_id, seller_code, name, bank_name, account_number, account_holder_name
+-- 판매사 전체 칼럼(계좌·반려사유 포함) — 소유자 권한 뷰라 칼럼 권한을 거치지 않고, 행은 WHERE로 제한:
+-- 관리자는 모든 판매사(승인 목록·정산 상세), 판매자는 자기 판매사(정산 상세의 내 계좌)
+DROP VIEW IF EXISTS public.admin_seller_payouts;
+CREATE OR REPLACE VIEW public.admin_sellers_private AS
+  SELECT *
     FROM public.admin_sellers
-   WHERE is_admin();
-REVOKE ALL ON public.admin_seller_payouts FROM PUBLIC, anon;
-GRANT SELECT ON public.admin_seller_payouts TO authenticated;
+   WHERE is_admin() OR id IN (SELECT my_seller_ids());
+REVOKE ALL ON public.admin_sellers_private FROM PUBLIC, anon;
+GRANT SELECT ON public.admin_sellers_private TO authenticated;
 
 -- ------------------------------------------------------------
 -- 5. 판매사 승인 상태 보호 — 판매자와 관리자가 같은 역할(authenticated)이라 칼럼 권한으로 구분 불가

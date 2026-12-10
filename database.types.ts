@@ -54,14 +54,14 @@ export type Database = {
             foreignKeyName: "admin_seller_address_seller_id_admin_sellers_id_fk"
             columns: ["seller_id"]
             isOneToOne: false
-            referencedRelation: "admin_seller_payouts"
-            referencedColumns: ["seller_id"]
+            referencedRelation: "admin_sellers"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "admin_seller_address_seller_id_admin_sellers_id_fk"
             columns: ["seller_id"]
             isOneToOne: false
-            referencedRelation: "admin_sellers"
+            referencedRelation: "admin_sellers_private"
             referencedColumns: ["id"]
           },
           {
@@ -101,14 +101,14 @@ export type Database = {
             foreignKeyName: "admin_seller_members_seller_id_admin_sellers_id_fk"
             columns: ["seller_id"]
             isOneToOne: false
-            referencedRelation: "admin_seller_payouts"
-            referencedColumns: ["seller_id"]
+            referencedRelation: "admin_sellers"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "admin_seller_members_seller_id_admin_sellers_id_fk"
             columns: ["seller_id"]
             isOneToOne: false
-            referencedRelation: "admin_sellers"
+            referencedRelation: "admin_sellers_private"
             referencedColumns: ["id"]
           },
           {
@@ -1075,14 +1075,14 @@ export type Database = {
             foreignKeyName: "orders_seller_id_admin_sellers_id_fk"
             columns: ["seller_id"]
             isOneToOne: false
-            referencedRelation: "admin_seller_payouts"
-            referencedColumns: ["seller_id"]
+            referencedRelation: "admin_sellers"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "orders_seller_id_admin_sellers_id_fk"
             columns: ["seller_id"]
             isOneToOne: false
-            referencedRelation: "admin_sellers"
+            referencedRelation: "admin_sellers_private"
             referencedColumns: ["id"]
           },
           {
@@ -1653,14 +1653,14 @@ export type Database = {
             foreignKeyName: "products_seller_id_admin_sellers_id_fk"
             columns: ["seller_id"]
             isOneToOne: false
-            referencedRelation: "admin_seller_payouts"
-            referencedColumns: ["seller_id"]
+            referencedRelation: "admin_sellers"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "products_seller_id_admin_sellers_id_fk"
             columns: ["seller_id"]
             isOneToOne: false
-            referencedRelation: "admin_sellers"
+            referencedRelation: "admin_sellers_private"
             referencedColumns: ["id"]
           },
           {
@@ -1881,14 +1881,14 @@ export type Database = {
             foreignKeyName: "seller_banners_seller_id_admin_sellers_id_fk"
             columns: ["seller_id"]
             isOneToOne: false
-            referencedRelation: "admin_seller_payouts"
-            referencedColumns: ["seller_id"]
+            referencedRelation: "admin_sellers"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "seller_banners_seller_id_admin_sellers_id_fk"
             columns: ["seller_id"]
             isOneToOne: false
-            referencedRelation: "admin_sellers"
+            referencedRelation: "admin_sellers_private"
             referencedColumns: ["id"]
           },
           {
@@ -1935,14 +1935,14 @@ export type Database = {
             foreignKeyName: "seller_hashtags_seller_id_admin_sellers_id_fk"
             columns: ["seller_id"]
             isOneToOne: false
-            referencedRelation: "admin_seller_payouts"
-            referencedColumns: ["seller_id"]
+            referencedRelation: "admin_sellers"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "seller_hashtags_seller_id_admin_sellers_id_fk"
             columns: ["seller_id"]
             isOneToOne: false
-            referencedRelation: "admin_sellers"
+            referencedRelation: "admin_sellers_private"
             referencedColumns: ["id"]
           },
           {
@@ -2003,14 +2003,14 @@ export type Database = {
             foreignKeyName: "settlement_items_seller_id_admin_sellers_id_fk"
             columns: ["seller_id"]
             isOneToOne: false
-            referencedRelation: "admin_seller_payouts"
-            referencedColumns: ["seller_id"]
+            referencedRelation: "admin_sellers"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "settlement_items_seller_id_admin_sellers_id_fk"
             columns: ["seller_id"]
             isOneToOne: false
-            referencedRelation: "admin_sellers"
+            referencedRelation: "admin_sellers_private"
             referencedColumns: ["id"]
           },
           {
@@ -2044,14 +2044,14 @@ export type Database = {
             foreignKeyName: "store_likes_seller_id_admin_sellers_id_fk"
             columns: ["seller_id"]
             isOneToOne: false
-            referencedRelation: "admin_seller_payouts"
-            referencedColumns: ["seller_id"]
+            referencedRelation: "admin_sellers"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "store_likes_seller_id_admin_sellers_id_fk"
             columns: ["seller_id"]
             isOneToOne: false
-            referencedRelation: "admin_sellers"
+            referencedRelation: "admin_sellers_private"
             referencedColumns: ["id"]
           },
           {
@@ -2195,33 +2195,86 @@ export type Database = {
       }
     }
     Views: {
-      admin_seller_payouts: {
+      admin_sellers_private: {
         Row: {
           account_holder_name: string | null
           account_number: string | null
+          address: string | null
+          address_detail: string | null
           bank_name: string | null
+          bizr_no: string | null
+          business: string | null
+          created_at: string | null
+          cs_email: string | null
+          cs_phone: string | null
+          domain_id: string | null
+          id: string | null
+          mail_order_sales_exempt: boolean | null
+          mail_order_sales_number: string | null
           name: string | null
+          rejection_reason: string | null
+          representative_name: string | null
           seller_code: string | null
-          seller_id: string | null
+          status: Database["public"]["Enums"]["seller_status"] | null
+          updated_at: string | null
+          zone_code: string | null
         }
         ComputedFields: never
         Insert: {
           account_holder_name?: string | null
           account_number?: string | null
+          address?: string | null
+          address_detail?: string | null
           bank_name?: string | null
+          bizr_no?: string | null
+          business?: string | null
+          created_at?: string | null
+          cs_email?: string | null
+          cs_phone?: string | null
+          domain_id?: string | null
+          id?: string | null
+          mail_order_sales_exempt?: boolean | null
+          mail_order_sales_number?: string | null
           name?: string | null
+          rejection_reason?: string | null
+          representative_name?: string | null
           seller_code?: string | null
-          seller_id?: string | null
+          status?: Database["public"]["Enums"]["seller_status"] | null
+          updated_at?: string | null
+          zone_code?: string | null
         }
         Update: {
           account_holder_name?: string | null
           account_number?: string | null
+          address?: string | null
+          address_detail?: string | null
           bank_name?: string | null
+          bizr_no?: string | null
+          business?: string | null
+          created_at?: string | null
+          cs_email?: string | null
+          cs_phone?: string | null
+          domain_id?: string | null
+          id?: string | null
+          mail_order_sales_exempt?: boolean | null
+          mail_order_sales_number?: string | null
           name?: string | null
+          rejection_reason?: string | null
+          representative_name?: string | null
           seller_code?: string | null
-          seller_id?: string | null
+          status?: Database["public"]["Enums"]["seller_status"] | null
+          updated_at?: string | null
+          zone_code?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "admin_sellers_domain_id_domains_id_fk"
+            columns: ["domain_id"]
+            isOneToOne: false
+            referencedRelation: "domains"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       seller_information_view: {
         Row: {
