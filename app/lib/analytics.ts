@@ -1,5 +1,5 @@
 /**
- * PostHog — 행동 로그 + 웹 에러 (계획: readme/todo/posthog-analytics-plan.md)
+ * PostHog — 행동 로그 + 웹 에러 (계획: readme/active/posthog-analytics-plan.md)
  *
  * 원칙
  * - 브라우저에서만 동작. VITE_POSTHOG_KEY가 없으면(로컬) 아무것도 하지 않는다

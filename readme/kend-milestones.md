@@ -25,6 +25,8 @@
 >
 > **2026-09-21 갱신**: ✅ Phase 3 **"최근 본 상품"(kend)** 구현·실사용 테스트 통과로 완료 — 조회 기록을 상품상세 loader에 뒀다가 `ProductCard`의 `prefetch="intent"`로 오탐지되는 버그를 발견해 컴포넌트 마운트 후 액션으로 분리(향후 "조회수/방문 기록" 류 기능은 loader가 아니라 이 패턴을 따를 것). **팔로워 수** 항목은 드롭 결정 + `follows` 테이블/`profiles.stats` 실제 DB drop 완료. 상품상세 타이틀 옆 별점/리뷰수 하드코딩(09-07에 놓쳤던 블록) 추가 발견·수정. 남은 Phase 3: CS관리(B-4)·정산조회 화면 테스트 대기, 상품 카테고리/태그필터·사이즈표 미착수, 교환(B-6) 정책 대기
 > **2026-11-25 갱신**: ✅ **EXT-5 Toss 계약심사 완료**(10-15) → 라이브 키 운영 적용 / ✅ **P4-1 환경 분리** A~D 완료·운영 전환(11-11: prod Supabase·도메인 `kend.co.kr`·소셜 로그인 5종·Vercel Production/Preview) — 남은 RLS·라이브 결제 검증·메일은 P4-3 / ✅ **P5-1 디자인 리뉴얼** 적용(10-15~23) / ✅ **앱 푸시 알림(iOS)** 운영 적용 — Phase 3 "알림 설정 저장 안 됨" 해소, P0-1 placeholder 리젝 위험 1건 제거 / 🟡 EXT-1b 통신판매업 신고 접수(11-17), 신고증 대기 / 운영 앱 빌드 28 TestFlight
+
+> **2026-12-10 갱신**: ✅ **P4-3 전체 테이블 RLS** 운영 적용(45개 테이블, kend·seller 앱 테스트 후) + 주문 금액 서버 재계산·주문/결제 서버 쓰기·내부 함수 권한 회수 / ✅ 탈퇴 시 거래기록 보관(12-07) / ✅ 반품 환불 트리거 즉시 처리(12-08, Vercel CPU 초과 → Pro) / ✅ **EXT-1b 통신판매업 신고번호 표시·중개자 고지** / ✅ 리젝 위험 Apple 토큰 철회·네이버 CSRF(11-30) / 🟡 PostHog 이벤트 테스트 대기 / 남은 데이터 보호: Storage 정책 → 약관 동의 기록
 >
 > ⚠️ **스케줄**: 아래 "주요 마일스톤" 표의 Phase 종료일(5~9월)은 전부 지난 계획치. **상위 목표 = 연내 출시**는 유효, 내부 타겟(9월 말)은 Toss 심사 지연으로 10~12월 이연 가능. Phase별 Due 재산정은 대표님과 협의 필요 (미완료 액션).
 
@@ -75,7 +77,7 @@
 | ID | 항목 | 상태 | Due | 비고 |
 |----|------|------|-----|------|
 | EXT-1 | 법인 설립 | ✅ **Done** (2026-07 초) | — | 완료 → 실키·정산계좌·NICE 언블록 |
-| EXT-1b | 통신판매업 신고 | 🟡 **신고 접수·등록면허세 납부 (2026-11-17), 신고증 대기** | 신고증 수령 시 | 받으면 kend 사업자 정보에 신고번호 표시 + 통신판매중개자 고지(사업자 업종에 중개·소매 둘 다). 이하 이전 메모: | 신고엔 "구매안전서비스 이용확인증"이 필요한데, 이건 Toss PG계약 체결 시 발급됨 → 순서: 사업자등록(완료) → Toss PG계약(EXT-5, 진행중) → 이용확인증 발급 → 구청에 통신판매업신고 → 신고번호 발급. Toss 확인 결과 신고번호 없이도 PG계약·카드사 심사는 진행 가능(비블로킹). 실 서비스 운영 전까지는 신고 완료 필요 |
+| EXT-1b | 통신판매업 신고 | ✅ **신고번호 제2026-서울서초-3908호 (2026-11-17)** | 완료 | 2026-11-30 kend 사업자 정보·상품 상세·결제 화면에 신고번호 표시 + 통신판매중개자 고지 적용. 이하 이전 메모: | 신고엔 "구매안전서비스 이용확인증"이 필요한데, 이건 Toss PG계약 체결 시 발급됨 → 순서: 사업자등록(완료) → Toss PG계약(EXT-5, 진행중) → 이용확인증 발급 → 구청에 통신판매업신고 → 신고번호 발급. Toss 확인 결과 신고번호 없이도 PG계약·카드사 심사는 진행 가능(비블로킹). 실 서비스 운영 전까지는 신고 완료 필요 |
 | EXT-2 | SMS 벤더 선택 | ⏸ Holding (출시 후) | — | 휴대폰 인증 이연에 따라 보류 |
 | EXT-3 | TossPayments 테스트 키 | 🟢 **대체 검증 완료** | — | docs 테스트 키로 E2E 검증 완료. 본인 테스트 키는 법인 상점 가입 시 발급 |
 | EXT-4 | 스마트택배 API 신청 | 🟡 Todo (미신청) | Phase 2 전 | 영업일 단위 발급 → 배송(P2-3) 전 걸어둬야 함 |
@@ -103,7 +105,7 @@
   - **2026-07-29**: Apple 답변(Appeal Ticket APL512440) — "Guideline 5.6.4 이슈는 해소된 것으로 판단, 검토를 진행하려면 **새 binary를 재제출**하라." (새 App ID/앱 레코드가 아니라 **같은 앱에 새 빌드**를 의미)
   - 증빙(로컬 전용, gitignore): [ios-review-evidence/](active/ios-review-evidence/) — 06-23 suspension, 07-22 appeal 접수, 07-29 appeal 승인 스크린샷
 - **현재 판단 (2026-08-25)**: 07-29 이후 아직 재제출 안 함 — **의도적 보류**. 06-23 거절 사유가 "placeholder content/unfinished"였던 만큼, `PAYMENT_COMING_SOON`으로 막힌 현재 상태에서 무리하게 재제출하면 같은 사유로 다시 걸릴 위험이 높다고 판단. Phase 2.5 개발 완성도를 더 끌어올린 뒤 재제출하는 쪽으로 전략 확정
-- **현재 (2026-11-25)**: 운영 앱 분리(`com.kend.app` → `kend.co.kr`) 후 빌드 27·28 TestFlight 동작 확인. placeholder 리스크였던 **알림 설정은 실제 앱 푸시로 구현**(빌드 28). 남은 출시 준비(RLS·PostHog·Apple 토큰 철회·라이브 결제 검증·데모 계정 등) 후 제출 — 순서는 [overview.md 다음 작업](overview.md)
+- **현재 (2026-12-10)**: 운영 앱 분리(`com.kend.app` → `kend.co.kr`) 후 빌드 27·28 TestFlight 동작 확인. placeholder 리스크였던 **알림 설정은 실제 앱 푸시로 구현**(빌드 28). RLS·Apple 토큰 철회·네이버 CSRF 완료. 남은 출시 준비(Storage·약관 동의·라이브 결제 검증·SMTP·데모 계정 등) 후 제출 — 순서는 [overview.md 다음 작업](overview.md)
 - **TestFlight ≠ 심사 제출**: Internal Testing은 App Review를 거치지 않으므로, TestFlight 테스트 빌드는 재제출 자격과 무관하게 자유롭게 만들어도 됨. "Submit for Review" 버튼을 누르는 순간만 실제 심사 제출(suspension 관련)이 발동
 - **재제출 전 필수 체크리스트** (Apple 06-23 Next Steps 기준):
   - [ ] placeholder/미완성 UI 전부 제거 (결제 "준비 중" 화면 재검토 — 가능하면 Toss 실키 적용 후 실제 동작 상태로)
@@ -129,7 +131,7 @@
 - **참고**: [kend-error-handling-roadmap.md](todo/kend-error-handling-roadmap.md) (v2.0, 완료 항목 다수 — 착수 시 status pass 필요)
 - **✅ 구현됨**: 공통 에러 핸들러 `app/lib/error-handler.ts` · Auth 만료 `useAuthListener.ts` · Toast · 이미지 검증 `validate-image.ts` · 오프라인 감지 `useNetworkStatus`+`offline-banner` · console.log 정리 · 결제 플로우 에러처리(위젯 초기화 실패 UI+재시도, 취소/실패 분기, 2026-09-10)
 - **잔여 Sub-task**:
-  - [ ] PostHog 에러 추적 (패키지 미설치) — Phase 4 QA 전까지
+  - [ ] PostHog — 연동·화면 조회·오류 기록 ✅(12-03), 이벤트 운영 반영·테스트 대기(12-07) ([posthog-analytics-plan](active/posthog-analytics-plan.md))
   - [ ] Edge Function 응답 표준화 `_shared/response.ts`
   - [ ] WebView 에러 브리지 (N-2, kend-native 연동 필요)
   - [ ] 폼 validation 표준화 → [form-validation-standard.md](todo/form-validation-standard.md) (출시 후로도 가능)
@@ -152,10 +154,10 @@
 
 > 📌 **P1-3~P1-5는 코드 확인 결과 대부분 구현됨 (2026-06-18 정정).** 4/24 보드의 "미착수"는 오류. 남은 핵심은 **결제 플래그 해제 + Toss 키(EXT-3) + 실테스트**, 그리고 환불/취소 실행 로직.
 
-#### 🟡 P1-3. 주문 도메인 DB 설계 — **테이블·배치 ✅ / RLS·인덱스 ❌**
+#### 🟡 P1-3. 주문 도메인 DB 설계 — **테이블·배치·RLS ✅ / 인덱스 ❌**
 - **✅ 완료**: [orders/schema.ts](../app/features/orders/schema.ts)에 order_groups · payments · orders · order_items · deliveries · delivery_items + 상태 enum 전체, 마이그레이션 적용. 상태 머신 정의 포함
 - **✅ 배치**: `expire_pending_orders`(`payment_in_progress` → `failed` 미응답 정리) 구현 완료 + pg_cron 등록. 임계치 15분/주기 5분으로 튜닝됨 (2026-08, changelog 참고). *(구 "미구현" 기록은 stale였음, 2026-09-10 정정)*
-- **🔒 누락 — RLS 정책 → Phase 4(P4-3)로 이연 (6/18 결정)**: 범위는 주문 도메인이 아니라 **DB 전체 ~33개 테이블**(kend/seller 공유). 실데이터 없어 긴급도 낮음. 정책 작성·테스트는 개발단계 선행(막판 금지)
+- **✅ RLS — 2026-12-10 전체 테이블 운영 적용 (P4-3)**. 이전 기록: 범위는 주문 도메인이 아니라 **DB 전체 ~33개 테이블**(kend/seller 공유). 실데이터 없어 긴급도 낮음. 정책 작성·테스트는 개발단계 선행(막판 금지)
 - **🟡 누락 — 인덱스**: user_id/status/created_at/tracking 등 조회 인덱스 미정의. → Phase 4 P4-3 "prod 최종 확인"에서 처리
 
 #### ✅ P1-4. TossPayments 결제창 + 주문-결제 트랜잭션 — **E2E 검증 완료, 앱 결제흐름 보강까지**
@@ -322,9 +324,9 @@
 #### 🟡 P4-3. 실운영 전환 체크리스트
 - **Due**: 2026-08-07
 - **선행**: EXT-5(실키) 완료  *(EXT-6 NICE는 Holding — 본인확인 불필요 방향)*
-- **진행 (2026-11-25)**: 실키 전환 ✅(운영 키 적용, 실결제 검증 전) · Supabase prod ✅ · 도메인/SSL ✅ · RLS는 **알림 테이블 3개만** 적용
+- **진행 (2026-12-10)**: 실키 전환 ✅(운영 키 적용, 실결제 검증 전) · Supabase prod ✅ · 도메인/SSL ✅ · **RLS 전체 45개 테이블 운영 적용 ✅** · 탈퇴 시 거래기록 보관 ✅ · 주문 금액 서버 재계산 ✅ / 남은 것: Storage 정책, 약관 동의 기록·버전 관리, 라이브 결제(void), 운영 SMTP, 판매자 취소·SLA 자동취소 환불 누락 수정
 - **포함**: 실키 전환, ~~NICE 실서비스~~(Holding), Supabase prod 확인, 도메인/SSL, PostHog 프로덕션, 1호 판매자 온보딩, 차단 플래그 테스트, 무결성 쿼리, 약관 최신화, 결제 웹훅 처리 확인
-  - **🔒 전체 테이블 RLS 적용·검증** (~33개, kend/seller 공유 DB라 seller 조율 필요). 전수점검 쿼리는 [error-handling-roadmap](todo/kend-error-handling-roadmap.md) 1-5. **정책 작성은 이 단계 전 개발기간에 선행**(켜면 createOrder 등 깨지므로 테스트 버퍼 필수)
+  - ✅ **전체 테이블 RLS 적용·검증** — 2026-12-10 운영 적용 ([launch-data-protection-plan](active/launch-data-protection-plan.md) 부록 A·B). 이전 메모: (~33개, kend/seller 공유 DB라 seller 조율 필요). 전수점검 쿼리는 [error-handling-roadmap](todo/kend-error-handling-roadmap.md) 1-5. **정책 작성은 이 단계 전 개발기간에 선행**(켜면 createOrder 등 깨지므로 테스트 버퍼 필수)
   - **인덱스** (P1-3 잔여): 주문 조회 인덱스 정의·마이그레이션
   - **결제-주문 무결성 안전망** (2026-09-14, kend-seller 재고버그 리포트 후속, 당장 아님 → 여기로 이연):
     1. `order_groups.status='failed'`인데 하위 `orders`가 `cancelled`로 안 넘어간 케이스를 15분 주기로 쓸어주는 보강 크론 — 지금은 알려진 3개 호출부(`failOrderGroup` 적용)만 막혀있고, 새 코드 경로가 같은 실수를 반복하면 3일 SLA 크론까지 재고가 묶임. `expire_pending_orders`와 같은 패턴, RPC 트랜잭션화까지 하면 더 견고(현재 `failOrderGroup`은 순차 update라 원자성 없음 — `applyCancellationToDb`와 동일한 기존 한계)
@@ -398,4 +400,4 @@
 
 ---
 
-*최종 갱신: 2026-11-25 (Toss 심사 완료·라이브 키, 환경 분리 운영 전환, 디자인 리뉴얼, 앱 푸시 알림 iOS 운영 적용, 통신판매업 신고 접수)*
+*최종 갱신: 2026-12-10 (RLS 전체 운영 적용, 주문 금액 서버 재계산, 탈퇴 거래기록 보관, 반품 환불 트리거, 통신판매업 신고번호 표시, Apple 토큰 철회·네이버 CSRF)*

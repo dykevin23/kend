@@ -1,6 +1,6 @@
 -- ============================================================
 -- RLS 전체 적용 (2026-12, 출시 전 데이터 보호 묶음 A)
--- 설계: readme/todo/launch-data-protection-plan.md 부록 A
+-- 설계: readme/active/launch-data-protection-plan.md 부록 A
 --
 -- 왜 drizzle pgPolicy가 아니라 SQL 파일인가:
 --   45개 테이블 중 23개(카탈로그·판매사·정산·시스템)는 kend-seller의 drizzle이 관리한다.
