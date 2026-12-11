@@ -112,23 +112,25 @@ export const deleteChild = async (client: Client, childId: string) => {
 };
 
 /**
- * 자녀 프로필 이미지 업로드
- * 경로: profiles/{부모userId}/{자녀childId} (파일명)
+ * 자녀 프로필 사진 업로드 — 브라우저에서 Storage로 바로 (2026-12)
+ *
+ * 예전엔 사진을 폼에 담아 서버(Vercel)를 거쳐 올렸는데, Vercel이 4.5MB 넘는 요청을 거절해(413)
+ * iPhone 사진 저장 시 오류 화면이 떴다. 프로필·리뷰 사진처럼 브라우저가 줄여서(compressImage) 바로 올리고
+ * 폼에는 주소만 보낸다.
+ *
+ * 경로: profiles/{부모userId}/child-{무작위}.jpg — 바꿀 때마다 새 주소라 캐시에 예전 사진이 남지 않고,
+ * 자녀를 만들기 전(등록 화면)에도 올릴 수 있다. 예전 경로({userId}/{childId})의 사진도 계속 표시된다.
  */
-export const uploadChildProfileImage = async (
-  client: Client,
-  userId: string,
-  childId: string,
-  file: File
-): Promise<string> => {
-  const filePath = `${userId}/${childId}`;
+export const uploadChildPhoto = async (client: Client, file: File): Promise<string> => {
+  const {
+    data: { user },
+  } = await client.auth.getUser();
+  if (!user) throw new Error("로그인이 필요합니다.");
 
+  const filePath = `${user.id}/child-${crypto.randomUUID()}.jpg`;
   const { error: uploadError } = await client.storage
     .from("profiles")
-    .upload(filePath, file, {
-      cacheControl: "3600",
-      upsert: true,
-    });
+    .upload(filePath, file, { cacheControl: "3600", upsert: false, contentType: file.type });
 
   if (uploadError) {
     throw new Error(`이미지 업로드 실패: ${uploadError.message}`);
@@ -137,8 +139,40 @@ export const uploadChildProfileImage = async (
   const {
     data: { publicUrl },
   } = client.storage.from("profiles").getPublicUrl(filePath);
-
   return publicUrl;
+};
+
+const PROFILES_MARKER = "/storage/v1/object/public/profiles/";
+
+/** profiles 버킷 공개 주소 → 저장 경로 (주소가 아니면 null) */
+const toProfilesPath = (url: string) => {
+  const index = url.indexOf(PROFILES_MARKER);
+  return index === -1 ? null : decodeURIComponent(url.slice(index + PROFILES_MARKER.length).split("?")[0]);
+};
+
+/** 서버에서 받은 사진 주소가 이 회원 폴더의 자녀 사진인지 — 다른 회원 사진 주소를 저장하지 못하게 */
+export const isOwnChildPhotoUrl = (url: string, userId: string) => {
+  const path = toProfilesPath(url);
+  return !!path && path.startsWith(`${userId}/`);
+};
+
+/**
+ * 자녀 사진 파일 삭제 (사진 교체·자녀 삭제 시). 본인 폴더 파일만, 실패해도 저장·삭제는 진행한다.
+ * 예전 경로({userId}/{childId})도 함께 지운다.
+ */
+export const removeChildPhotos = async (
+  client: Client,
+  userId: string,
+  { urls = [], childId }: { urls?: (string | null | undefined)[]; childId?: string }
+) => {
+  const paths = urls
+    .filter((url): url is string => !!url)
+    .map(toProfilesPath)
+    .filter((path): path is string => !!path && path.startsWith(`${userId}/`));
+  if (childId) paths.push(`${userId}/${childId}`);
+  if (paths.length === 0) return;
+  const { error } = await client.storage.from("profiles").remove(paths);
+  if (error) console.error("자녀 사진 파일 삭제 실패:", error.message);
 };
 
 // ============================================================

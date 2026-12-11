@@ -6,6 +6,7 @@ import { Button } from "~/common/components/ui/button";
 import StarRating from "~/common/components/star-rating";
 import { cn } from "~/lib/utils";
 import { validateImageFile } from "~/lib/validate-image";
+import { compressImage } from "~/lib/compress-image";
 import { browserClient } from "~/supa-client";
 import { useAlert } from "~/hooks/useAlert";
 import { uploadReviewImage } from "../mutations";
@@ -101,14 +102,28 @@ export default function ReviewWriteButton({
   }, [fetcher.data, fetcher.state]);
 
   const handleImageSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files ?? []);
+    const originals = Array.from(e.target.files ?? []);
     if (fileInputRef.current) fileInputRef.current.value = "";
-    if (files.length === 0) return;
+    if (originals.length === 0) return;
 
-    if (imageUrls.length + files.length > MAX_IMAGES) {
+    if (imageUrls.length + originals.length > MAX_IMAGES) {
       setImageError(`사진은 최대 ${MAX_IMAGES}장까지 첨부할 수 있어요.`);
       return;
     }
+
+    // 중복 선택 판단은 원본 기준, 업로드는 줄인 사진으로 (iPhone 원본은 5MB를 넘기 쉬움)
+    const newFileKeys = originals.map((file) => `${file.name}:${file.size}`);
+    if (
+      newFileKeys.some((key) => selectedFileKeys.includes(key)) ||
+      new Set(newFileKeys).size !== newFileKeys.length
+    ) {
+      setImageError("이미 선택한 사진이에요.");
+      return;
+    }
+
+    setIsUploadingImages(true);
+    const files = await Promise.all(originals.map((file) => compressImage(file)));
+    setIsUploadingImages(false);
 
     for (const file of files) {
       const error = validateImageFile(file);
@@ -116,16 +131,6 @@ export default function ReviewWriteButton({
         setImageError(error);
         return;
       }
-    }
-
-    // 같은 파일을 실수로 두 번 선택하는 경우 방지 — 파일명+용량으로 판단
-    const newFileKeys = files.map((file) => `${file.name}:${file.size}`);
-    if (
-      newFileKeys.some((key) => selectedFileKeys.includes(key)) ||
-      new Set(newFileKeys).size !== newFileKeys.length
-    ) {
-      setImageError("이미 선택한 사진이에요.");
-      return;
     }
 
     setImageError(null);

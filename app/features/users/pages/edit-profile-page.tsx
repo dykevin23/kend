@@ -8,6 +8,7 @@ import { z } from "zod";
 import { makeSSRClient, browserClient } from "~/supa-client";
 import { getUserProfile } from "../queries";
 import { updateUserProfile, uploadProfileImage } from "../mutations";
+import { compressImage } from "~/lib/compress-image";
 import { actionErrorResponse } from "~/lib/error-handler";
 import { validateImageFile } from "~/lib/validate-image";
 
@@ -119,8 +120,10 @@ export default function EditProfilePage() {
   }, [storageImageUrl, profile?.avatar]);
 
   const handleImageChange = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !profile || !storageImageUrl) return;
+    const original = e.target.files?.[0];
+    if (!original || !profile || !storageImageUrl) return;
+    // 업로드 전에 줄인다 (iPhone 원본은 5MB를 넘기 쉬움, HEIC는 JPEG로)
+    const file = await compressImage(original);
 
     const imageError = validateImageFile(file);
     if (imageError) {

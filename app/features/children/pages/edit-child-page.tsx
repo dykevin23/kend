@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import {
   Form,
   redirect,
@@ -8,7 +8,6 @@ import {
   useSubmit,
 } from "react-router";
 import { useAlert } from "~/hooks/useAlert";
-import Camera from "~/assets/images/camera";
 import Content from "~/common/components/content";
 import Select from "~/common/components/select";
 import TextField from "~/common/components/text-field";
@@ -16,11 +15,12 @@ import DatePicker from "~/common/components/date-picker";
 import { z } from "zod";
 import { makeSSRClient } from "~/supa-client";
 import { actionErrorResponse } from "~/lib/error-handler";
-import { validateImageFile } from "~/lib/validate-image";
+import ChildPhotoPicker from "../components/child-photo-picker";
 import {
   updateChild,
   deleteChild,
-  uploadChildProfileImage,
+  isOwnChildPhotoUrl,
+  removeChildPhotos,
 } from "../mutations";
 
 const childSchema = z.object({
@@ -90,6 +90,8 @@ export const action = async ({ request, params }: Route.ActionArgs) => {
   if (intent === "delete") {
     try {
       await deleteChild(client, child.id);
+      // 자녀 사진은 개인정보라 자녀를 지우면 파일도 지운다 (새 경로 + 예전 경로)
+      await removeChildPhotos(client, user.id, { urls: [child.profileImageUrl], childId: child.id });
       return redirect("/children");
     } catch (error) {
       return actionErrorResponse(error);
@@ -110,7 +112,11 @@ export const action = async ({ request, params }: Route.ActionArgs) => {
   }
 
   const { nickname, name, gender, birthDate } = result.data;
-  const profileImage = formData.get("profileImage") as File | null;
+  // 사진은 브라우저가 이미 올렸다 — 바꿨을 때만 주소가 온다 (ChildPhotoPicker)
+  const profileImageUrl = formData.get("profileImageUrl")?.toString() || undefined;
+  if (profileImageUrl && !isOwnChildPhotoUrl(profileImageUrl, user.id)) {
+    return { error: "사진을 확인할 수 없어요. 다시 올려 주세요." };
+  }
 
   try {
     // 자녀 정보 수정
@@ -120,13 +126,15 @@ export const action = async ({ request, params }: Route.ActionArgs) => {
       name: name || undefined,
       gender: gender || undefined,
       birthDate,
+      profileImageUrl,
     });
 
-    // 프로필 이미지 업로드
-    if (profileImage && profileImage.size > 0) {
-      const imageError = validateImageFile(profileImage);
-      if (imageError) return { error: imageError };
-      await uploadChildProfileImage(client, user.id, child.id, profileImage);
+    // 사진을 바꿨으면 예전 사진 파일 정리
+    if (profileImageUrl) {
+      await removeChildPhotos(client, user.id, {
+        urls: [child.profileImageUrl !== profileImageUrl ? child.profileImageUrl : null],
+        childId: child.id,
+      });
     }
 
     return redirect(`/children/${childCode}`);
@@ -146,54 +154,17 @@ export default function EditChildPage() {
   const { confirm } = useAlert();
   const [gender, setGender] = useState<string>(child.gender || "");
   const [birthDate, setBirthDate] = useState<string>(child.birthDate);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
-  // 파일 선택 핸들러
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const url = URL.createObjectURL(file);
-      setPreviewUrl(url);
-    }
-  };
-
-  // 현재 표시할 이미지
-  const displayImageUrl = previewUrl || storageImageUrl;
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
 
   return (
     <Content headerPorps={{ title: "자녀 정보 수정", useRight: false }}>
-      <Form method="post" encType="multipart/form-data">
-        {/* 프로필 이미지 */}
-        <div className="flex py-6 justify-center items-center">
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="size-26 shrink-0 aspect-square rounded-full relative"
-          >
-            <div className="w-full h-full rounded-full overflow-hidden bg-muted">
-              <img
-                src={displayImageUrl}
-                alt={child.nickname}
-                className="w-full h-full object-cover"
-                onError={(e) => {
-                  e.currentTarget.style.display = "none";
-                }}
-              />
-            </div>
-            <div className="absolute -right-0.5 -bottom-0.5 flex size-7 p-1 justify-center items-center shrink-0 aspect-square rounded-full bg-white border border-muted/30">
-              <Camera />
-            </div>
-          </button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            name="profileImage"
-            accept="image/*"
-            onChange={handleFileChange}
-            className="hidden"
-          />
-        </div>
+      <Form method="post">
+        {/* 프로필 이미지 — 고르면 바로 올리고 주소만 폼으로 */}
+        <ChildPhotoPicker
+          currentUrl={storageImageUrl}
+          alt={child.nickname}
+          onUploadingChange={setIsUploadingPhoto}
+        />
 
         <div className="flex w-full flex-col items-start">
           {/* 에러 메시지 */}
@@ -255,7 +226,7 @@ export default function EditChildPage() {
             type="submit"
             name="intent"
             value="update"
-            disabled={isSubmitting}
+            disabled={isSubmitting || isUploadingPhoto}
             className="w-full py-6 rounded-full"
           >
             {isSubmitting ? "저장 중..." : "저장하기"}

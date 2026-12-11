@@ -1,8 +1,6 @@
 import { trackServer } from "~/lib/analytics.server";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Form, redirect, useActionData, useNavigation } from "react-router";
-import Camera from "~/assets/images/camera";
-import ProfileIcon from "~/assets/images/profile-icon";
 import Content from "~/common/components/content";
 import Select from "~/common/components/select";
 import TextField from "~/common/components/text-field";
@@ -10,11 +8,11 @@ import DatePicker from "~/common/components/date-picker";
 import { z } from "zod";
 import { makeSSRClient } from "~/supa-client";
 import { actionErrorResponse } from "~/lib/error-handler";
-import { validateImageFile } from "~/lib/validate-image";
+import ChildPhotoPicker from "../components/child-photo-picker";
 import {
   createChild,
   createGrowthRecord,
-  uploadChildProfileImage,
+  isOwnChildPhotoUrl,
 } from "../mutations";
 import type { Route } from "./+types/submit-child-page";
 
@@ -55,7 +53,11 @@ export const action = async ({ request }: Route.ActionArgs) => {
   }
 
   const { nickname, name, gender, birthDate } = result.data;
-  const profileImage = formData.get("profileImage") as File | null;
+  // 사진은 브라우저가 이미 올렸다 — 주소만 온다 (ChildPhotoPicker)
+  const profileImageUrl = formData.get("profileImageUrl")?.toString() || undefined;
+  if (profileImageUrl && !isOwnChildPhotoUrl(profileImageUrl, user.id)) {
+    return { error: "사진을 확인할 수 없어요. 다시 올려 주세요." };
+  }
 
   // 성장 데이터
   const measuredAt = formData.get("measuredAt") as string;
@@ -72,14 +74,8 @@ export const action = async ({ request }: Route.ActionArgs) => {
       name: name || undefined,
       gender: gender || undefined,
       birthDate,
+      profileImageUrl,
     });
-
-    // 프로필 이미지 업로드
-    if (profileImage && profileImage.size > 0) {
-      const imageError = validateImageFile(profileImage);
-      if (imageError) return { error: imageError };
-      await uploadChildProfileImage(client, user.id, child.id, profileImage);
-    }
 
     // 성장 데이터가 있으면 함께 저장
     const hasGrowthData = height || weight || footSize || headCircumference;
@@ -114,55 +110,16 @@ export default function SubmitChildPage() {
   const [measuredAt, setMeasuredAt] = useState<string>(
     format(new Date(), "yyyy-MM-dd")
   );
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
 
   // 오늘 날짜인지 확인
   const isToday = measuredAt === format(new Date(), "yyyy-MM-dd");
 
-  // 파일 선택 핸들러
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const url = URL.createObjectURL(file);
-      setPreviewUrl(url);
-    }
-  };
-
   return (
     <Content headerPorps={{ title: "아이 추가하기", useRight: false }}>
-      <Form method="post" encType="multipart/form-data">
-        {/* 프로필 이미지 */}
-        <div className="flex py-6 justify-center items-center">
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="size-26 shrink-0 aspect-square rounded-full relative"
-          >
-            <div className="w-full h-full rounded-full overflow-hidden bg-muted">
-              {previewUrl ? (
-                <img
-                  src={previewUrl}
-                  alt="프로필 미리보기"
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <ProfileIcon />
-              )}
-            </div>
-            <div className="absolute -right-0.5 -bottom-0.5 flex size-7 p-1 justify-center items-center shrink-0 aspect-square rounded-full bg-white border border-muted/30">
-              <Camera />
-            </div>
-          </button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            name="profileImage"
-            accept="image/*"
-            onChange={handleFileChange}
-            className="hidden"
-          />
-        </div>
+      <Form method="post">
+        {/* 프로필 이미지 — 고르면 바로 올리고 주소만 폼으로 */}
+        <ChildPhotoPicker alt="아이 사진" onUploadingChange={setIsUploadingPhoto} />
 
         <div className="flex w-full flex-col items-start">
           {/* 에러 메시지 */}
@@ -284,7 +241,7 @@ export default function SubmitChildPage() {
         <div className="p-4 pb-8">
           <Button
             type="submit"
-            disabled={isSubmitting}
+            disabled={isSubmitting || isUploadingPhoto}
             className="w-full py-6 rounded-full"
           >
             {isSubmitting ? "저장 중..." : "저장하기"}
