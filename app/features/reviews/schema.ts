@@ -37,6 +37,7 @@ const deliveryItems = pgTable("delivery_items", {
  * created_at         작성일시
  * seller_reply       판매자 답변 (kend-seller 리뷰관리 화면, 2026-09-04 추가) — 없으면 미답변
  * seller_replied_at  답변 작성일시 — NULL이면 미답변 (kend-seller "미답변" 필터 기준)
+ * edited_at          작성자 수정 일시 (2026-12) — NULL이면 수정 안 함
  */
 export const reviews = pgTable(
   "reviews",
@@ -55,6 +56,10 @@ export const reviews = pgTable(
     created_at: timestamp({ withTimezone: true }).notNull().defaultNow(),
     seller_reply: text(),
     seller_replied_at: timestamp({ withTimezone: true }),
+    // 작성자가 별점·내용·사진을 수정한 시각 (2026-12) — 있으면 "수정됨" 표시.
+    // 수정·삭제는 서버가 본인 확인 후 처리(review-action) — 칼럼 권한을 열면 판매자 답변 정책과 겹쳐
+    // 판매자도 별점을 바꿀 수 있게 되므로 DB 권한은 그대로 둔다.
+    edited_at: timestamp({ withTimezone: true }),
   },
   (table) => [
     unique("reviews_delivery_item_id_unique").on(table.delivery_item_id),

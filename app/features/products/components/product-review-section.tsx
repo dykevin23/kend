@@ -36,6 +36,7 @@ const ProductReviewSection = forwardRef<HTMLDivElement, ProductReviewSectionProp
               content={review.content}
               imageUrls={review.imageUrls}
               sellerReply={review.sellerReply}
+              edited={!!review.editedAt}
             />
           ))
         )}

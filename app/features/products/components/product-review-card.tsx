@@ -9,6 +9,8 @@ interface ProductReviewCardProps {
   content: string;
   imageUrls?: string[];
   sellerReply?: string | null;
+  /** 작성자가 수정한 리뷰면 날짜 옆에 "수정됨" */
+  edited?: boolean;
 }
 
 export default function ProductReviewCard({
@@ -18,6 +20,7 @@ export default function ProductReviewCard({
   content,
   imageUrls = [],
   sellerReply,
+  edited = false,
 }: ProductReviewCardProps) {
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
 
@@ -37,7 +40,7 @@ export default function ProductReviewCard({
         <div className="flex w-full pr-4 justify-between items-center">
           <StarRating score={rating} />
           <span className="text-xs leading-[100%] text-muted/50 whitespace-nowrap shrink-0">
-            {date} 등록
+            {date} 등록{edited && " · 수정됨"}
           </span>
         </div>
 

@@ -20,6 +20,8 @@ interface ReviewWriteButtonProps {
   options: Record<string, string> | null;
   salePrice: number;
   className?: string;
+  /** 있으면 수정 모드 — 기존 별점·내용·사진을 채운 채로 열린다 (2026-12) */
+  review?: { id: string; rating: number; content: string; imageUrls: string[] };
 }
 
 /**
@@ -36,7 +38,9 @@ export default function ReviewWriteButton({
   options,
   salePrice,
   className,
+  review,
 }: ReviewWriteButtonProps) {
+  const isEdit = !!review;
   const fetcher = useFetcher();
   const revalidator = useRevalidator();
   const { alert } = useAlert();
@@ -52,6 +56,8 @@ export default function ReviewWriteButton({
   const [isUploadingImages, setIsUploadingImages] = useState(false);
 
   const isSubmitting = fetcher.state !== "idle";
+  // 한 화면에 수정 팝업이 여러 개(리뷰마다) 있을 수 있어 폼 id를 구분한다
+  const formId = review ? `review-edit-form-${review.id}` : `review-write-form-${deliveryItemId}`;
 
   const resetForm = () => {
     setRating(0);
@@ -67,7 +73,14 @@ export default function ReviewWriteButton({
   };
 
   useEffect(() => {
-    if (open) hasHandledSuccessRef.current = false;
+    if (!open) return;
+    hasHandledSuccessRef.current = false;
+    // 수정 모드: 열 때마다 저장된 값으로 채운다 (사진 키는 주소로 — 중복 선택 판단용)
+    if (review) {
+      setRating(review.rating);
+      setImageUrls(review.imageUrls);
+      setSelectedFileKeys(review.imageUrls);
+    }
   }, [open]);
 
   useEffect(() => {
@@ -80,8 +93,8 @@ export default function ReviewWriteButton({
       revalidator.revalidate();
     } else if (fetcher.data.success === false) {
       alert({
-        title: "리뷰 등록 실패",
-        message: fetcher.data.error ?? "리뷰 등록에 실패했어요.",
+        title: isEdit ? "리뷰 수정 실패" : "리뷰 등록 실패",
+        message: fetcher.data.error ?? (isEdit ? "리뷰 수정에 실패했어요." : "리뷰 등록에 실패했어요."),
         primaryButton: { label: "확인" },
       });
     }
@@ -145,33 +158,36 @@ export default function ReviewWriteButton({
         className={cn("text-xs", className)}
         onClick={() => setOpen(true)}
       >
-        리뷰 작성
+        {isEdit ? "수정" : "리뷰 작성"}
       </Button>
 
       <Modal
         open={open}
-        title="리뷰 작성"
+        title={isEdit ? "리뷰 수정" : "리뷰 작성"}
         onClose={handleClose}
         footer={
           <Button
             variant="secondary"
             type="submit"
-            form="review-write-form"
+            form={formId}
             className="w-full"
             disabled={rating === 0 || isSubmitting || isUploadingImages}
           >
-            {isSubmitting ? "등록 중..." : "리뷰 등록"}
+            {isSubmitting
+              ? isEdit ? "수정 중..." : "등록 중..."
+              : isEdit ? "수정 완료" : "리뷰 등록"}
           </Button>
         }
       >
         <fetcher.Form
           ref={formRef}
-          id="review-write-form"
+          id={formId}
           method="post"
           action="/myPage/reviews/action"
           className="flex flex-col w-full gap-4 px-4 py-4"
         >
-          <input type="hidden" name="intent" value="create" />
+          <input type="hidden" name="intent" value={isEdit ? "update" : "create"} />
+          {review && <input type="hidden" name="reviewId" value={review.id} />}
           <input type="hidden" name="productId" value={productId} />
           <input type="hidden" name="deliveryItemId" value={deliveryItemId} />
           <input type="hidden" name="rating" value={rating} />
@@ -262,6 +278,7 @@ export default function ReviewWriteButton({
               placeholder="상품에 대한 솔직한 리뷰를 남겨주세요"
               required
               rows={8}
+              defaultValue={review?.content}
               className={cn(
                 "border-input w-full min-w-0 rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs transition-[color,box-shadow] outline-none resize-none",
                 "focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"

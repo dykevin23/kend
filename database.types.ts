@@ -1806,6 +1806,7 @@ export type Database = {
           content: string
           created_at: string
           delivery_item_id: string
+          edited_at: string | null
           id: string
           product_id: string
           rating: number
@@ -1818,6 +1819,7 @@ export type Database = {
           content: string
           created_at?: string
           delivery_item_id: string
+          edited_at?: string | null
           id?: string
           product_id: string
           rating: number
@@ -1829,6 +1831,7 @@ export type Database = {
           content?: string
           created_at?: string
           delivery_item_id?: string
+          edited_at?: string | null
           id?: string
           product_id?: string
           rating?: number
@@ -2362,6 +2365,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      can_write_product_folder: { Args: { p_folder: string }; Returns: boolean }
       claim_pending_notifications: {
         Args: { p_limit?: number }
         Returns: {
@@ -2418,6 +2422,7 @@ export type Database = {
         Returns: undefined
       }
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_my_seller_code: { Args: { p_code: string }; Returns: boolean }
       is_profile_visible: { Args: { p_profile_id: string }; Returns: boolean }
       is_seller_of_delivery: {
         Args: { p_delivery_id: string }

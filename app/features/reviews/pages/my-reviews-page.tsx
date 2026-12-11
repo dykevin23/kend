@@ -1,9 +1,12 @@
 import { DateTime } from "luxon";
-import { useState } from "react";
-import { Link, redirect, useLoaderData } from "react-router";
+import { useEffect, useState } from "react";
+import { Link, redirect, useFetcher, useLoaderData } from "react-router";
 import Content from "~/common/components/content";
 import ImageViewer from "~/common/components/image-viewer";
 import StarRating from "~/common/components/star-rating";
+import { Button } from "~/common/components/ui/button";
+import { useAlert } from "~/hooks/useAlert";
+import ReviewWriteButton from "../components/review-write-button";
 import { makeSSRClient } from "~/supa-client";
 import { getUserReviews } from "../queries";
 import type { Route } from "./+types/my-reviews-page";
@@ -82,6 +85,7 @@ export default function MyReviewsPage() {
                 <StarRating score={review.rating} />
                 <span className="text-xs text-muted/50 whitespace-nowrap">
                   {DateTime.fromISO(review.createdAt).toFormat("yy.MM.dd")}
+                  {review.editedAt && " · 수정됨"}
                 </span>
               </div>
               <p className="text-sm leading-[150%] line-clamp-3 whitespace-pre-line">
@@ -114,6 +118,23 @@ export default function MyReviewsPage() {
                   </span>
                 </div>
               )}
+              <div className="flex justify-end gap-1.5">
+                <ReviewWriteButton
+                  productId={review.product.id}
+                  deliveryItemId={review.deliveryItemId}
+                  productName={review.product.name}
+                  mainImage={review.product.mainImage}
+                  options={review.product.options}
+                  salePrice={review.product.salePrice}
+                  review={{
+                    id: review.id,
+                    rating: review.rating,
+                    content: review.content,
+                    imageUrls: review.imageUrls,
+                  }}
+                />
+                <ReviewDeleteButton reviewId={review.id} />
+              </div>
             </div>
           ))}
         </div>
@@ -125,5 +146,50 @@ export default function MyReviewsPage() {
         alt="리뷰 사진"
       />
     </Content>
+  );
+}
+
+/** 리뷰 삭제 — 확인 후 삭제, 성공하면 목록이 자동으로 다시 불러와진다(fetcher 제출 후 재검증) */
+function ReviewDeleteButton({ reviewId }: { reviewId: string }) {
+  const fetcher = useFetcher<{ success: boolean; error?: string }>();
+  const { alert } = useAlert();
+  const isDeleting = fetcher.state !== "idle";
+
+  useEffect(() => {
+    if (fetcher.state === "idle" && fetcher.data?.success === false) {
+      alert({
+        title: "리뷰 삭제 실패",
+        message: fetcher.data.error ?? "리뷰 삭제에 실패했어요.",
+        primaryButton: { label: "확인" },
+      });
+    }
+  }, [fetcher.state, fetcher.data]);
+
+  const handleDelete = () => {
+    alert({
+      title: "리뷰를 삭제할까요?",
+      message: "첨부한 사진도 함께 삭제되고, 되돌릴 수 없어요.",
+      primaryButton: {
+        label: "삭제",
+        onClick: () =>
+          fetcher.submit(
+            { intent: "delete", reviewId },
+            { method: "post", action: "/myPage/reviews/action" }
+          ),
+      },
+      secondaryButton: { label: "취소" },
+    });
+  };
+
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      className="text-xs"
+      disabled={isDeleting}
+      onClick={handleDelete}
+    >
+      {isDeleting ? "삭제 중..." : "삭제"}
+    </Button>
   );
 }

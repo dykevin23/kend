@@ -35,6 +35,7 @@ export const getProductReviews = async (client: Client, productId: string) => {
       created_at,
       seller_reply,
       seller_replied_at,
+      edited_at,
       profiles!reviews_user_id_profiles_profile_id_fk ( nickname ),
       review_images!review_images_review_id_reviews_id_fk ( url )
     `
@@ -53,6 +54,7 @@ export const getProductReviews = async (client: Client, productId: string) => {
     imageUrls: review.review_images.map((img) => img.url),
     sellerReply: review.seller_reply,
     sellerRepliedAt: review.seller_replied_at,
+    editedAt: review.edited_at,
   }));
 };
 
@@ -72,6 +74,8 @@ export const getUserReviews = async (client: Client, userId: string) => {
       created_at,
       seller_reply,
       seller_replied_at,
+      edited_at,
+      delivery_item_id,
       products!reviews_product_id_products_id_fk (
         id,
         product_code,
@@ -104,6 +108,8 @@ export const getUserReviews = async (client: Client, userId: string) => {
       imageUrls: review.review_images.map((img) => img.url),
       sellerReply: review.seller_reply,
       sellerRepliedAt: review.seller_replied_at,
+      editedAt: review.edited_at,
+      deliveryItemId: review.delivery_item_id,
       product: {
         id: review.products.id,
         productCode: review.products.product_code,
