@@ -108,6 +108,24 @@ export const action = async ({ request }: Route.ActionArgs) => {
     return { success: true };
   }
 
+  // 신고 취소 — RLS가 본인 + 대기(PENDING) 신고만 삭제 허용 (처리된 신고는 남김)
+  if (intent === "cancel_report") {
+    const reviewId = formData.get("reviewId") as string;
+    const { data, error } = await client
+      .from("review_reports")
+      .delete()
+      .eq("review_id", reviewId)
+      .eq("reporter_id", user.id)
+      .eq("status", "PENDING")
+      .select("id");
+    if (error) return { success: false, error: "신고를 취소하지 못했어요. 다시 시도해 주세요." };
+    if (!data || data.length === 0) {
+      return { success: false, error: "이미 운영자가 처리한 신고라 취소할 수 없어요." };
+    }
+    trackServer(request, user.id, "review_report_cancelled", {});
+    return { success: true };
+  }
+
   if (intent === "block" || intent === "unblock") {
     const blockedId = formData.get("userId") as string;
     if (!blockedId || blockedId === user.id) {

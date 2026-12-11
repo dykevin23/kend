@@ -36,7 +36,9 @@ export const getProductReviews = async (
   productId: string,
   viewerId?: string | null
 ) => {
-  const blockedIds = viewerId ? await getBlockedUserIds(client, viewerId) : [];
+  const [blockedIds, reportedIds] = viewerId
+    ? await Promise.all([getBlockedUserIds(client, viewerId), getMyPendingReportReviewIds(client, viewerId)])
+    : [[], []];
 
   let query = client
     .from("reviews")
@@ -73,6 +75,8 @@ export const getProductReviews = async (
     authorId: review.user_id,
     isMine: !!viewerId && review.user_id === viewerId,
     isHidden: !!review.hidden_at,
+    // 내가 신고했고 아직 처리 전 → 메뉴에 "신고 취소"
+    isReportedByMe: reportedIds.includes(review.id),
     rating: review.rating,
     content: review.content,
     createdAt: review.created_at,
@@ -216,4 +220,15 @@ export const getBlockedUsers = async (client: Client, userId: string) => {
     nickname: row.profiles?.nickname ?? "회원",
     blockedAt: row.created_at,
   }));
+};
+
+/** 내가 신고했고 운영자가 아직 처리하지 않은 리뷰 ID (신고 취소 가능 대상) */
+export const getMyPendingReportReviewIds = async (client: Client, userId: string) => {
+  const { data, error } = await client
+    .from("review_reports")
+    .select("review_id")
+    .eq("reporter_id", userId)
+    .eq("status", "PENDING");
+  if (error) throw error;
+  return data.map((row) => row.review_id);
 };

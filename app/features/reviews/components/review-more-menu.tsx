@@ -19,6 +19,8 @@ interface ReviewMoreMenuProps {
   reviewId: string;
   authorId: string;
   authorName: string;
+  /** 내가 신고했고 아직 처리 전이면 "신고 취소"를 보여준다 */
+  isReported?: boolean;
   /** 차단 확정 즉시 화면에서 숨기기 (서버 재검증을 기다리지 않음) */
   onBlock?: (authorId: string) => void;
   /** 서버 저장 실패 시 다시 보이기 */
@@ -28,13 +30,14 @@ interface ReviewMoreMenuProps {
 type ActionResult = { success: boolean; error?: string; alreadyReported?: boolean };
 
 /**
- * 남의 리뷰 "⋯" 메뉴 — 신고하기 / 이 사용자 차단하기 (2026-12, Apple 1.2)
+ * 남의 리뷰 "⋯" 메뉴 — 신고하기(이미 신고했으면 신고 취소) / 이 사용자 차단하기 (2026-12, Apple 1.2)
  * 차단하면 상품 화면이 다시 불러와지며 그 회원의 리뷰가 빠진다(fetcher 제출 후 재검증).
  */
 export default function ReviewMoreMenu({
   reviewId,
   authorId,
   authorName,
+  isReported = false,
   onBlock,
   onBlockFailed,
 }: ReviewMoreMenuProps) {
@@ -44,7 +47,10 @@ export default function ReviewMoreMenu({
   const [reportOpen, setReportOpen] = useState(false);
   const [reason, setReason] = useState<string | null>(null);
   const [detail, setDetail] = useState("");
-  const [pending, setPending] = useState<"report" | "block" | null>(null);
+  const [pending, setPending] = useState<"report" | "cancel" | "block" | null>(null);
+  // 신고·취소 성공 시 화면을 다시 불러오지 않아도 버튼이 바로 바뀌도록 직접 들고 있는다
+  const [reported, setReported] = useState(isReported);
+  useEffect(() => setReported(isReported), [isReported]);
   const isBusy = fetcher.state !== "idle";
 
   useEffect(() => {
@@ -56,7 +62,11 @@ export default function ReviewMoreMenu({
       alert({ title: "처리하지 못했어요", message: fetcher.data.error ?? "다시 시도해 주세요.", primaryButton: { label: "확인" } });
       return;
     }
-    if (done === "report") {
+    if (done === "cancel") {
+      setReported(false);
+      alert({ title: "신고를 취소했어요", primaryButton: { label: "확인" } });
+    } else if (done === "report") {
+      setReported(true);
       setReportOpen(false);
       setReason(null);
       setDetail("");
@@ -81,6 +91,25 @@ export default function ReviewMoreMenu({
       { intent: "report", reviewId, reason, detail },
       { method: "post", action: "/myPage/reviews/action" }
     );
+  };
+
+  const confirmCancelReport = () => {
+    setMenuOpen(false);
+    alert({
+      title: "신고를 취소할까요?",
+      message: "운영자가 아직 확인하지 않은 신고만 취소할 수 있어요.",
+      primaryButton: {
+        label: "신고 취소",
+        onClick: () => {
+          setPending("cancel");
+          fetcher.submit(
+            { intent: "cancel_report", reviewId },
+            { method: "post", action: "/myPage/reviews/action" }
+          );
+        },
+      },
+      secondaryButton: { label: "닫기" },
+    });
   };
 
   const confirmBlock = () => {
@@ -116,16 +145,22 @@ export default function ReviewMoreMenu({
 
       <BottomSheet open={menuOpen} setOpen={setMenuOpen}>
         <div className="flex w-full flex-col pt-3">
-          <button
-            type="button"
-            className="py-3.5 text-left text-sm"
-            onClick={() => {
-              setMenuOpen(false);
-              setReportOpen(true);
-            }}
-          >
-            신고하기
-          </button>
+          {reported ? (
+            <button type="button" className="py-3.5 text-left text-sm" onClick={confirmCancelReport}>
+              신고 취소
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="py-3.5 text-left text-sm"
+              onClick={() => {
+                setMenuOpen(false);
+                setReportOpen(true);
+              }}
+            >
+              신고하기
+            </button>
+          )}
           <button type="button" className="py-3.5 text-left text-sm text-red-500" onClick={confirmBlock}>
             이 사용자 차단하기
           </button>

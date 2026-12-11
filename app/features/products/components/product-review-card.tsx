@@ -20,6 +20,8 @@ interface ProductReviewCardProps {
   isHidden?: boolean;
   /** 로그인 상태 — 비로그인은 메뉴 없음 */
   canModerate?: boolean;
+  /** 내가 신고한 리뷰(처리 전) — 메뉴에 "신고 취소" */
+  isReportedByMe?: boolean;
   onBlock?: (authorId: string) => void;
   onBlockFailed?: (authorId: string) => void;
 }
@@ -37,6 +39,7 @@ export default function ProductReviewCard({
   isMine = false,
   isHidden = false,
   canModerate = false,
+  isReportedByMe = false,
   onBlock,
   onBlockFailed,
 }: ProductReviewCardProps) {
@@ -58,6 +61,7 @@ export default function ProductReviewCard({
                 reviewId={reviewId}
                 authorId={authorId}
                 authorName={authorName}
+                isReported={isReportedByMe}
                 onBlock={onBlock}
                 onBlockFailed={onBlockFailed}
               />

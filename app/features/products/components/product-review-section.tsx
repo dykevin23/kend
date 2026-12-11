@@ -59,6 +59,7 @@ const ProductReviewSection = forwardRef<HTMLDivElement, ProductReviewSectionProp
               isMine={review.isMine}
               isHidden={review.isHidden}
               canModerate={canModerate}
+              isReportedByMe={review.isReportedByMe}
               onBlock={handleBlock}
               onBlockFailed={handleBlockFailed}
             />

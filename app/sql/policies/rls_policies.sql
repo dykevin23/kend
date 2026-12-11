@@ -413,6 +413,10 @@ CREATE POLICY review_reports_admin ON public.review_reports FOR UPDATE TO authen
 DROP POLICY IF EXISTS review_reports_admin_delete ON public.review_reports;
 CREATE POLICY review_reports_admin_delete ON public.review_reports FOR DELETE TO authenticated
   USING (is_admin());
+-- 신고 취소: 본인 신고이고 운영자가 아직 처리하지 않은(PENDING) 것만 (처리된 신고는 기록으로 남김)
+DROP POLICY IF EXISTS review_reports_cancel_own ON public.review_reports;
+CREATE POLICY review_reports_cancel_own ON public.review_reports FOR DELETE TO authenticated
+  USING (reporter_id = auth.uid() AND status = 'PENDING');
 
 -- 회원 차단 (2026-12): 본인 행만, 자기 자신은 차단 불가
 DROP POLICY IF EXISTS user_blocks_own ON public.user_blocks;
