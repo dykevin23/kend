@@ -1,5 +1,6 @@
 import {
   integer,
+  pgEnum,
   pgTable,
   text,
   timestamp,
@@ -60,6 +61,10 @@ export const reviews = pgTable(
     // 수정·삭제는 서버가 본인 확인 후 처리(review-action) — 칼럼 권한을 열면 판매자 답변 정책과 겹쳐
     // 판매자도 별점을 바꿀 수 있게 되므로 DB 권한은 그대로 둔다.
     edited_at: timestamp({ withTimezone: true }),
+    // 숨김 (2026-12, Apple 1.2 신고·조치) — 있으면 작성자·해당 판매사·관리자에게만 보인다(RLS).
+    // 서로 다른 회원 3명이 신고하면 자동 숨김(트리거), 관리자가 확인 후 유지·해제
+    hidden_at: timestamp({ withTimezone: true }),
+    hidden_reason: text(),
   },
   (table) => [
     unique("reviews_delivery_item_id_unique").on(table.delivery_item_id),
@@ -79,3 +84,47 @@ export const reviewImages = pgTable("review_images", {
   url: text().notNull(),
   created_at: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * 리뷰 신고 사유 (2026-12, Apple 1.2)
+ * SPAM 스팸·광고 / ABUSIVE 욕설·비방 / SEXUAL 음란·선정적 / PERSONAL_INFO 개인정보 노출
+ * IRRELEVANT 상품과 무관 / OTHER 기타
+ */
+export const reviewReportReason = pgEnum("review_report_reason", [
+  "SPAM",
+  "ABUSIVE",
+  "SEXUAL",
+  "PERSONAL_INFO",
+  "IRRELEVANT",
+  "OTHER",
+]);
+
+/** 신고 처리 상태 — PENDING 대기 / HIDDEN 숨김 조치 / DISMISSED 반려(문제없음) */
+export const reviewReportStatus = pgEnum("review_report_status", [
+  "PENDING",
+  "HIDDEN",
+  "DISMISSED",
+]);
+
+/**
+ * 리뷰 신고(review_reports) — 같은 회원은 같은 리뷰를 1번만 신고, 자기 리뷰는 신고 불가(RLS)
+ * 처리(숨김·반려)는 관리자만 — kend-seller 관리자 화면
+ */
+export const reviewReports = pgTable(
+  "review_reports",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    review_id: uuid()
+      .notNull()
+      .references(() => reviews.id, { onDelete: "cascade" }),
+    // 탈퇴해도 신고 기록은 남김
+    reporter_id: uuid().references(() => profiles.profile_id, { onDelete: "set null" }),
+    reason: reviewReportReason().notNull(),
+    detail: text(),
+    status: reviewReportStatus().notNull().default("PENDING"),
+    handled_by: uuid().references(() => profiles.profile_id, { onDelete: "set null" }),
+    handled_at: timestamp({ withTimezone: true }),
+    created_at: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [unique("review_reports_review_reporter_unique").on(table.review_id, table.reporter_id)]
+);

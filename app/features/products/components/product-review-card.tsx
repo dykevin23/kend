@@ -1,6 +1,7 @@
 import { useState } from "react";
 import ImageViewer from "~/common/components/image-viewer";
 import StarRating from "~/common/components/star-rating";
+import ReviewMoreMenu from "~/features/reviews/components/review-more-menu";
 
 interface ProductReviewCardProps {
   authorName: string;
@@ -11,6 +12,14 @@ interface ProductReviewCardProps {
   sellerReply?: string | null;
   /** 작성자가 수정한 리뷰면 날짜 옆에 "수정됨" */
   edited?: boolean;
+  /** 신고·차단 메뉴용 (2026-12) — 남의 리뷰이고 작성자가 남아 있을 때만 메뉴 표시 */
+  reviewId?: string;
+  authorId?: string | null;
+  isMine?: boolean;
+  /** 내 리뷰가 숨김 처리됨 (작성자 본인에게만 보임) */
+  isHidden?: boolean;
+  /** 로그인 상태 — 비로그인은 메뉴 없음 */
+  canModerate?: boolean;
 }
 
 export default function ProductReviewCard({
@@ -21,6 +30,11 @@ export default function ProductReviewCard({
   imageUrls = [],
   sellerReply,
   edited = false,
+  reviewId,
+  authorId,
+  isMine = false,
+  isHidden = false,
+  canModerate = false,
 }: ProductReviewCardProps) {
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
 
@@ -35,6 +49,9 @@ export default function ProductReviewCard({
                 {authorName}
               </span>
             </div>
+            {canModerate && !isMine && reviewId && authorId && (
+              <ReviewMoreMenu reviewId={reviewId} authorId={authorId} authorName={authorName} />
+            )}
           </div>
         </div>
         <div className="flex w-full pr-4 justify-between items-center">
@@ -44,6 +61,11 @@ export default function ProductReviewCard({
           </span>
         </div>
 
+        {isHidden && (
+          <span className="mx-2.5 mt-1 rounded-md bg-red-50 px-2 py-1 text-[11px] text-red-600">
+            운영 정책에 따라 다른 회원에게 보이지 않는 리뷰예요
+          </span>
+        )}
         <div className="flex p-2.5 flex-col items-start gap-1 self-stretch">
           <div className="flex w-full flex-col justify-center">
             <span className="text-xs leading-[150%] tracking-[-0.4px] whitespace-pre-line">

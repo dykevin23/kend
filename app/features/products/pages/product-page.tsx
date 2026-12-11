@@ -66,7 +66,7 @@ export const loader = async ({ request, params }: Route.LoaderArgs) => {
 
   const [ratingSummary, reviews] = await Promise.all([
     getProductRatingSummary(client, product.id),
-    getProductReviews(client, product.id),
+    getProductReviews(client, product.id, user?.id),
   ]);
 
   if (user) {
@@ -599,7 +599,7 @@ export default function ProductPage() {
           )}
 
           {/* 리뷰 섹션 */}
-          <ProductReviewSection ref={reviewRef} reviews={reviews} />
+          <ProductReviewSection ref={reviewRef} reviews={reviews} canModerate={!!profile} />
           <Divider className="w-full" />
 
           {/* 판매자 정보 + 통신판매중개자 고지 */}

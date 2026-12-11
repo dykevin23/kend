@@ -88,6 +88,11 @@ export default function MyReviewsPage() {
                   {review.editedAt && " · 수정됨"}
                 </span>
               </div>
+              {review.isHidden && (
+                <span className="self-start rounded-md bg-red-50 px-2 py-1 text-[11px] text-red-600">
+                  운영 정책에 따라 다른 회원에게 보이지 않는 리뷰예요
+                </span>
+              )}
               <p className="text-sm leading-[150%] line-clamp-3 whitespace-pre-line">
                 {review.content}
               </p>

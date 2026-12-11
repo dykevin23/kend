@@ -133,7 +133,9 @@ RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
           JOIN orders o ON o.id = oi.order_id
          WHERE i.user_id = p_profile_id
            AND o.seller_id IN (SELECT my_seller_ids())
-      );
+      )
+      -- 내가 차단한 회원 — 차단 목록에 닉네임 표시 (2026-12, 마이그레이션 0040 선행)
+      OR EXISTS (SELECT 1 FROM user_blocks WHERE blocker_id = auth.uid() AND blocked_id = p_profile_id);
 $$;
 
 -- 판매사 등록 자격: 판매자 역할 · 아직 어느 판매사에도 속하지 않음
@@ -192,8 +194,8 @@ BEGIN
     'order_groups','order_items','orders','payments','platform_settings','product_deliveries',
     'product_descriptions','product_details','product_images','product_likes','product_options',
     'product_returns','product_stock_keepings','product_views','products','profiles',
-    'review_images','reviews','seller_banners','seller_hashtags','settlement_items','store_likes',
-    'sub_categories','system_options','user_addresses'
+    'review_images','review_reports','reviews','seller_banners','seller_hashtags','settlement_items','store_likes',
+    'sub_categories','system_options','user_addresses','user_blocks'
   ] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
   END LOOP;
@@ -367,8 +369,10 @@ CREATE POLICY settlement_items_admin_update ON public.settlement_items FOR UPDAT
   USING (is_admin()) WITH CHECK (is_admin());
 
 -- 3-6. 리뷰 · 문의
+-- 숨긴 리뷰(hidden_at, 신고·관리자 조치)는 작성자·해당 판매사·관리자에게만 (2026-12, Apple 1.2)
 DROP POLICY IF EXISTS reviews_select ON public.reviews;
-CREATE POLICY reviews_select ON public.reviews FOR SELECT TO authenticated USING (true);
+CREATE POLICY reviews_select ON public.reviews FOR SELECT TO authenticated
+  USING (hidden_at IS NULL OR user_id = auth.uid() OR is_seller_of_product(product_id) OR is_admin());
 DROP POLICY IF EXISTS reviews_insert_own ON public.reviews;
 CREATE POLICY reviews_insert_own ON public.reviews FOR INSERT TO authenticated
   WITH CHECK (user_id = auth.uid() AND can_create_review(delivery_item_id, product_id));
@@ -388,6 +392,33 @@ CREATE POLICY review_images_own ON public.review_images FOR INSERT TO authentica
 DROP POLICY IF EXISTS review_images_delete ON public.review_images;
 CREATE POLICY review_images_delete ON public.review_images FOR DELETE TO authenticated
   USING (EXISTS (SELECT 1 FROM reviews r WHERE r.id = review_id AND r.user_id = auth.uid()) OR is_admin());
+
+-- 리뷰 신고 (2026-12, Apple 1.2): 본인 이름으로만, 자기 리뷰·보이지 않는 리뷰는 신고 불가, 처리는 관리자
+-- (처리는 admin_set_review_hidden() RPC — review_moderation.sql)
+DROP POLICY IF EXISTS review_reports_select ON public.review_reports;
+CREATE POLICY review_reports_select ON public.review_reports FOR SELECT TO authenticated
+  USING (reporter_id = auth.uid() OR is_admin());
+DROP POLICY IF EXISTS review_reports_insert ON public.review_reports;
+CREATE POLICY review_reports_insert ON public.review_reports FOR INSERT TO authenticated
+  WITH CHECK (
+    reporter_id = auth.uid()
+    AND status = 'PENDING' AND handled_by IS NULL AND handled_at IS NULL
+    AND EXISTS (SELECT 1 FROM reviews r
+                 WHERE r.id = review_id AND r.hidden_at IS NULL
+                   AND r.user_id IS DISTINCT FROM auth.uid())
+  );
+DROP POLICY IF EXISTS review_reports_admin ON public.review_reports;
+CREATE POLICY review_reports_admin ON public.review_reports FOR UPDATE TO authenticated
+  USING (is_admin()) WITH CHECK (is_admin());
+DROP POLICY IF EXISTS review_reports_admin_delete ON public.review_reports;
+CREATE POLICY review_reports_admin_delete ON public.review_reports FOR DELETE TO authenticated
+  USING (is_admin());
+
+-- 회원 차단 (2026-12): 본인 행만, 자기 자신은 차단 불가
+DROP POLICY IF EXISTS user_blocks_own ON public.user_blocks;
+CREATE POLICY user_blocks_own ON public.user_blocks FOR ALL TO authenticated
+  USING (blocker_id = auth.uid())
+  WITH CHECK (blocker_id = auth.uid() AND blocked_id <> auth.uid());
 
 DROP POLICY IF EXISTS inquiries_select ON public.inquiries;
 CREATE POLICY inquiries_select ON public.inquiries FOR SELECT TO authenticated

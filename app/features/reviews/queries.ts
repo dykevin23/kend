@@ -23,13 +23,24 @@ export type ReviewedDeliveryItem = Awaited<
 
 /**
  * 상품 리뷰 목록 조회 (최신순)
+ *
+ * 2026-12 (Apple 1.2): 내가 차단한 회원의 리뷰는 빼고, 숨긴 리뷰는 내 것만 남긴다
+ * (RLS는 판매사·관리자에게 숨긴 리뷰도 보여주지만 상품 화면은 모두에게 같게 — 작성자 본인은 "숨김" 표시용)
  */
-export const getProductReviews = async (client: Client, productId: string) => {
-  const { data, error } = await client
+export const getProductReviews = async (
+  client: Client,
+  productId: string,
+  viewerId?: string | null
+) => {
+  const blockedIds = viewerId ? await getBlockedUserIds(client, viewerId) : [];
+
+  let query = client
     .from("reviews")
     .select(
       `
       id,
+      user_id,
+      hidden_at,
       rating,
       content,
       created_at,
@@ -43,10 +54,21 @@ export const getProductReviews = async (client: Client, productId: string) => {
     .eq("product_id", productId)
     .order("created_at", { ascending: false });
 
+  query = viewerId
+    ? query.or(`hidden_at.is.null,user_id.eq.${viewerId}`)
+    : query.is("hidden_at", null);
+  if (blockedIds.length > 0) {
+    query = query.not("user_id", "in", `(${blockedIds.join(",")})`);
+  }
+
+  const { data, error } = await query;
   if (error) throw error;
 
   return data.map((review) => ({
     id: review.id,
+    authorId: review.user_id,
+    isMine: !!viewerId && review.user_id === viewerId,
+    isHidden: !!review.hidden_at,
     rating: review.rating,
     content: review.content,
     createdAt: review.created_at,
@@ -75,6 +97,7 @@ export const getUserReviews = async (client: Client, userId: string) => {
       seller_reply,
       seller_replied_at,
       edited_at,
+      hidden_at,
       delivery_item_id,
       products!reviews_product_id_products_id_fk (
         id,
@@ -109,6 +132,7 @@ export const getUserReviews = async (client: Client, userId: string) => {
       sellerReply: review.seller_reply,
       sellerRepliedAt: review.seller_replied_at,
       editedAt: review.edited_at,
+      isHidden: !!review.hidden_at,
       deliveryItemId: review.delivery_item_id,
       product: {
         id: review.products.id,
@@ -147,7 +171,8 @@ export const getProductRatingSummary = async (client: Client, productId: string)
   const { data, error } = await client
     .from("reviews")
     .select("rating")
-    .eq("product_id", productId);
+    .eq("product_id", productId)
+    .is("hidden_at", null); // 숨긴 리뷰는 평균에서 제외 — 판매사·관리자·작성자도 다른 회원과 같은 평균
 
   if (error) throw error;
 
@@ -160,4 +185,29 @@ export const getProductRatingSummary = async (client: Client, productId: string)
     average: Math.round((total / data.length) * 10) / 10,
     count: data.length,
   };
+};
+
+/** 내가 차단한 회원 ID 목록 (리뷰 목록에서 빼는 용도) */
+export const getBlockedUserIds = async (client: Client, userId: string) => {
+  const { data, error } = await client
+    .from("user_blocks")
+    .select("blocked_id")
+    .eq("blocker_id", userId);
+  if (error) throw error;
+  return data.map((row) => row.blocked_id);
+};
+
+/** 차단한 사용자 관리 화면 — 닉네임은 is_profile_visible(차단한 회원 포함)로 보인다 */
+export const getBlockedUsers = async (client: Client, userId: string) => {
+  const { data, error } = await client
+    .from("user_blocks")
+    .select("blocked_id, created_at, profiles!user_blocks_blocked_id_profiles_profile_id_fk ( nickname )")
+    .eq("blocker_id", userId)
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return data.map((row) => ({
+    userId: row.blocked_id,
+    nickname: row.profiles?.nickname ?? "회원",
+    blockedAt: row.created_at,
+  }));
 };

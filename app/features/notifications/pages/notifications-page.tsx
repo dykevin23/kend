@@ -2,6 +2,7 @@ import { track } from "~/lib/analytics";
 import { Link, redirect, useFetcher, useLoaderData, useNavigate } from "react-router";
 import { DateTime } from "luxon";
 import {
+  EyeOff,
   Bell,
   MessageCircle,
   Package,
@@ -62,6 +63,7 @@ const TYPE_ICON: Record<UserNotification["type"], typeof Bell> = {
   order_refunded: RotateCcw,
   return_approved: RotateCcw,
   inquiry_answered: MessageCircle,
+  review_hidden: EyeOff,
 };
 
 const formatTime = (iso: string) => {

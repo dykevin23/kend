@@ -274,6 +274,10 @@ export default function MyPage() {
           href: "/myPage/notifications",
         },
         {
+          label: "차단한 사용자",
+          href: "/myPage/blocks",
+        },
+        {
           label: "공지사항 및 FAQ",
           href: "/myPage/notices",
         },

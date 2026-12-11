@@ -3,6 +3,7 @@ import {
   pgEnum,
   pgSchema,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uuid,
@@ -70,3 +71,21 @@ export const userAddresses = pgTable("user_addresses", {
   created_at: timestamp({ withTimezone: true }).notNull().defaultNow(),
   updated_at: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * 회원 차단(user_blocks) — 2026-12, Apple 1.2
+ * 차단한 회원의 리뷰가 내 화면에 보이지 않는다 (KEND의 회원 간 접점은 리뷰뿐). 본인 행만 읽기·쓰기(RLS)
+ */
+export const userBlocks = pgTable(
+  "user_blocks",
+  {
+    blocker_id: uuid()
+      .notNull()
+      .references(() => profiles.profile_id, { onDelete: "cascade" }),
+    blocked_id: uuid()
+      .notNull()
+      .references(() => profiles.profile_id, { onDelete: "cascade" }),
+    created_at: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.blocker_id, table.blocked_id] })]
+);

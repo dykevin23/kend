@@ -44,6 +44,7 @@ export default [
     route("/support", "features/users/pages/support-page.tsx"),
     route("/reviews", "features/reviews/pages/my-reviews-page.tsx"),
     route("/reviews/action", "features/reviews/pages/review-action.ts"),
+    route("/blocks", "features/users/pages/blocked-users-page.tsx"),
     route("/terms", "features/users/pages/terms-page.tsx"),
     route("/privacy", "features/users/pages/privacy-page.tsx"),
     route("/refund-policy", "features/users/pages/refund-policy-page.tsx"),

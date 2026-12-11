@@ -5,10 +5,12 @@ import type { ProductReview } from "~/features/reviews/queries";
 
 interface ProductReviewSectionProps {
   reviews: ProductReview[];
+  /** 로그인 상태면 남의 리뷰에 신고·차단 메뉴 */
+  canModerate?: boolean;
 }
 
 const ProductReviewSection = forwardRef<HTMLDivElement, ProductReviewSectionProps>(
-  ({ reviews }, ref) => {
+  ({ reviews, canModerate = false }, ref) => {
     return (
       <div ref={ref} className="flex w-full px-5 py-5 flex-col items-start gap-2.5">
         <div className="flex py-1 items-center gap-2 self-stretch">
@@ -37,6 +39,11 @@ const ProductReviewSection = forwardRef<HTMLDivElement, ProductReviewSectionProp
               imageUrls={review.imageUrls}
               sellerReply={review.sellerReply}
               edited={!!review.editedAt}
+              reviewId={review.id}
+              authorId={review.authorId}
+              isMine={review.isMine}
+              isHidden={review.isHidden}
+              canModerate={canModerate}
             />
           ))
         )}

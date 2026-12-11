@@ -85,5 +85,44 @@ export const action = async ({ request }: Route.ActionArgs) => {
     }
   }
 
+  // 신고·차단 (2026-12, Apple 1.2) — RLS가 본인 이름·본인 행만 허용하므로 로그인 회원 권한으로 처리
+  if (intent === "report") {
+    const reviewId = formData.get("reviewId") as string;
+    const reason = formData.get("reason") as string;
+    const detail = (formData.get("detail") as string | null)?.trim() || null;
+    const REASONS = ["SPAM", "ABUSIVE", "SEXUAL", "PERSONAL_INFO", "IRRELEVANT", "OTHER"] as const;
+    if (!REASONS.includes(reason as (typeof REASONS)[number])) {
+      return { success: false, error: "신고 사유를 선택해 주세요." };
+    }
+    const { error } = await client.from("review_reports").insert({
+      review_id: reviewId,
+      reporter_id: user.id,
+      reason: reason as (typeof REASONS)[number],
+      detail: detail?.slice(0, 500) ?? null,
+    });
+    if (error) {
+      if (error.code === "23505") return { success: true, alreadyReported: true };
+      return { success: false, error: "신고를 접수하지 못했어요. 다시 시도해 주세요." };
+    }
+    trackServer(request, user.id, "review_reported", { reason });
+    return { success: true };
+  }
+
+  if (intent === "block" || intent === "unblock") {
+    const blockedId = formData.get("userId") as string;
+    if (!blockedId || blockedId === user.id) {
+      return { success: false, error: "차단할 수 없는 사용자예요." };
+    }
+    const { error } =
+      intent === "block"
+        ? await client
+            .from("user_blocks")
+            .upsert({ blocker_id: user.id, blocked_id: blockedId }, { ignoreDuplicates: true })
+        : await client.from("user_blocks").delete().eq("blocker_id", user.id).eq("blocked_id", blockedId);
+    if (error) return { success: false, error: "처리하지 못했어요. 다시 시도해 주세요." };
+    trackServer(request, user.id, intent === "block" ? "user_blocked" : "user_unblocked", {});
+    return { success: true };
+  }
+
   return { success: false, error: "잘못된 요청입니다." };
 };

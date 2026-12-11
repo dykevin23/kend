@@ -1801,12 +1801,73 @@ export type Database = {
           },
         ]
       }
+      review_reports: {
+        Row: {
+          created_at: string
+          detail: string | null
+          handled_at: string | null
+          handled_by: string | null
+          id: string
+          reason: Database["public"]["Enums"]["review_report_reason"]
+          reporter_id: string | null
+          review_id: string
+          status: Database["public"]["Enums"]["review_report_status"]
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          detail?: string | null
+          handled_at?: string | null
+          handled_by?: string | null
+          id?: string
+          reason: Database["public"]["Enums"]["review_report_reason"]
+          reporter_id?: string | null
+          review_id: string
+          status?: Database["public"]["Enums"]["review_report_status"]
+        }
+        Update: {
+          created_at?: string
+          detail?: string | null
+          handled_at?: string | null
+          handled_by?: string | null
+          id?: string
+          reason?: Database["public"]["Enums"]["review_report_reason"]
+          reporter_id?: string | null
+          review_id?: string
+          status?: Database["public"]["Enums"]["review_report_status"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "review_reports_handled_by_profiles_profile_id_fk"
+            columns: ["handled_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["profile_id"]
+          },
+          {
+            foreignKeyName: "review_reports_reporter_id_profiles_profile_id_fk"
+            columns: ["reporter_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["profile_id"]
+          },
+          {
+            foreignKeyName: "review_reports_review_id_reviews_id_fk"
+            columns: ["review_id"]
+            isOneToOne: false
+            referencedRelation: "reviews"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       reviews: {
         Row: {
           content: string
           created_at: string
           delivery_item_id: string
           edited_at: string | null
+          hidden_at: string | null
+          hidden_reason: string | null
           id: string
           product_id: string
           rating: number
@@ -1820,6 +1881,8 @@ export type Database = {
           created_at?: string
           delivery_item_id: string
           edited_at?: string | null
+          hidden_at?: string | null
+          hidden_reason?: string | null
           id?: string
           product_id: string
           rating: number
@@ -1832,6 +1895,8 @@ export type Database = {
           created_at?: string
           delivery_item_id?: string
           edited_at?: string | null
+          hidden_at?: string | null
+          hidden_reason?: string | null
           id?: string
           product_id?: string
           rating?: number
@@ -2212,6 +2277,40 @@ export type Database = {
           },
         ]
       }
+      user_blocks: {
+        Row: {
+          blocked_id: string
+          blocker_id: string
+          created_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          blocked_id: string
+          blocker_id: string
+          created_at?: string
+        }
+        Update: {
+          blocked_id?: string
+          blocker_id?: string
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_blocks_blocked_id_profiles_profile_id_fk"
+            columns: ["blocked_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["profile_id"]
+          },
+          {
+            foreignKeyName: "user_blocks_blocker_id_profiles_profile_id_fk"
+            columns: ["blocker_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["profile_id"]
+          },
+        ]
+      }
     }
     Views: {
       admin_sellers_private: {
@@ -2333,6 +2432,10 @@ export type Database = {
       }
     }
     Functions: {
+      admin_set_review_hidden: {
+        Args: { p_hidden: boolean; p_reason?: string; p_review_id: string }
+        Returns: undefined
+      }
       auto_confirm_purchase: {
         Args: Record<PropertyKey, never>
         Returns: number
@@ -2449,6 +2552,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      review_auto_hide_threshold: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       unregister_push_token: { Args: { p_token: string }; Returns: undefined }
     }
     Enums: {
@@ -2500,6 +2607,7 @@ export type Database = {
         | "order_refunded"
         | "return_approved"
         | "inquiry_answered"
+        | "review_hidden"
       order_cancelled_by: "BUYER" | "SELLER" | "SYSTEM"
       order_group_status:
         | "payment_in_progress"
@@ -2535,6 +2643,14 @@ export type Database = {
         | "WRONG_ITEM"
         | "DAMAGED"
         | "LOST"
+      review_report_reason:
+        | "SPAM"
+        | "ABUSIVE"
+        | "SEXUAL"
+        | "PERSONAL_INFO"
+        | "IRRELEVANT"
+        | "OTHER"
+      review_report_status: "PENDING" | "HIDDEN" | "DISMISSED"
       role: "customer" | "seller" | "administrator"
       sales_status:
         | "REGISTERED"
@@ -2728,6 +2844,7 @@ export const Constants = {
         "order_refunded",
         "return_approved",
         "inquiry_answered",
+        "review_hidden",
       ],
       order_cancelled_by: ["BUYER", "SELLER", "SYSTEM"],
       order_group_status: [
@@ -2769,6 +2886,15 @@ export const Constants = {
         "DAMAGED",
         "LOST",
       ],
+      review_report_reason: [
+        "SPAM",
+        "ABUSIVE",
+        "SEXUAL",
+        "PERSONAL_INFO",
+        "IRRELEVANT",
+        "OTHER",
+      ],
+      review_report_status: ["PENDING", "HIDDEN", "DISMISSED"],
       role: ["customer", "seller", "administrator"],
       sales_status: [
         "REGISTERED",

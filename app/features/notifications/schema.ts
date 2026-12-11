@@ -100,6 +100,7 @@ export const notificationSettings = pgTable(
  * - order_refunded: 환불 완료 (반품 환불 — 전체/일부)
  * - return_approved: 반품 승인 (판매자)
  * - inquiry_answered: 문의 답변 등록 (판매자)
+ * - review_hidden: 내 리뷰가 신고·운영 정책으로 숨김 처리됨 (2026-12, Apple 1.2)
  */
 export const notificationType = pgEnum("notification_type", [
   "order_paid",
@@ -109,6 +110,7 @@ export const notificationType = pgEnum("notification_type", [
   "order_refunded",
   "return_approved",
   "inquiry_answered",
+  "review_hidden",
 ]);
 
 /**
