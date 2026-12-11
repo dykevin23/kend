@@ -24,7 +24,7 @@ import { cn } from "~/lib/utils";
 import Divider from "~/common/components/divider";
 import { makeSSRClient } from "~/supa-client";
 import { getProductByCode, type ProductDetail } from "../queries";
-import { getProductReviews, summarizeRatings } from "~/features/reviews/queries";
+import { getProductRatingSummary, getProductReviews } from "~/features/reviews/queries";
 import {
   Carousel,
   CarouselContent,
@@ -64,9 +64,11 @@ export const loader = async ({ request, params }: Route.LoaderArgs) => {
     data: { user },
   } = await client.auth.getUser();
 
-  // 평점 요약은 화면에 보이는 리뷰 목록으로 계산 (차단·숨김 반영, 목록과 개수 일치)
-  const reviews = await getProductReviews(client, product.id, user?.id);
-  const ratingSummary = summarizeRatings(reviews);
+  // 평점은 모두에게 같게(숨김만 제외), 리뷰 목록은 내가 차단한 회원 제외 — 빠진 개수는 목록 아래 안내
+  const [ratingSummary, { reviews, blockedCount }] = await Promise.all([
+    getProductRatingSummary(client, product.id),
+    getProductReviews(client, product.id, user?.id),
+  ]);
 
   if (user) {
     const [liked, userProfile, defaultAddress] = await Promise.all([
@@ -79,7 +81,7 @@ export const loader = async ({ request, params }: Route.LoaderArgs) => {
     address = defaultAddress;
   }
 
-  return { product, isLiked, profile, address, ratingSummary, reviews };
+  return { product, isLiked, profile, address, ratingSummary, reviews, blockedCount };
 };
 
 export const action = async ({ request }: Route.ActionArgs) => {
@@ -169,7 +171,7 @@ export const shouldRevalidate: ShouldRevalidateFunction = ({
 type TabKey = "information" | "size" | "review" | "coordination" | "inquiry";
 
 export default function ProductPage() {
-  const { product, isLiked, profile, address, ratingSummary, reviews } =
+  const { product, isLiked, profile, address, ratingSummary, reviews, blockedCount } =
     useLoaderData<typeof loader>();
   const fetcher = useFetcher();
   const viewFetcher = useFetcher();
@@ -598,7 +600,12 @@ export default function ProductPage() {
           )}
 
           {/* 리뷰 섹션 */}
-          <ProductReviewSection ref={reviewRef} reviews={reviews} canModerate={!!profile} />
+          <ProductReviewSection
+            ref={reviewRef}
+            reviews={reviews}
+            blockedCount={blockedCount}
+            canModerate={!!profile}
+          />
           <Divider className="w-full" />
 
           {/* 판매자 정보 + 통신판매중개자 고지 */}

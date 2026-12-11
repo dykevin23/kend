@@ -24,8 +24,12 @@ export type ReviewedDeliveryItem = Awaited<
 /**
  * 상품 리뷰 목록 조회 (최신순)
  *
- * 2026-12 (Apple 1.2): 내가 차단한 회원의 리뷰는 빼고, 숨긴 리뷰는 내 것만 남긴다
+ * 2026-12 (Apple 1.2): 내가 차단한 회원의 리뷰는 빼고(개수는 blockedCount로 — "차단한 사용자의 리뷰 N개"
+ * 안내용, 내용은 화면 데이터에 담지 않음), 숨긴 리뷰는 내 것만 남긴다
  * (RLS는 판매사·관리자에게 숨긴 리뷰도 보여주지만 상품 화면은 모두에게 같게 — 작성자 본인은 "숨김" 표시용)
+ *
+ * 평점 요약(getProductRatingSummary)은 차단과 별개 — 차단은 개인 설정이라 모두에게 같은 평점을 보여주고,
+ * 숨김(운영 조치)만 평점에서 뺀다.
  */
 export const getProductReviews = async (
   client: Client,
@@ -57,15 +61,14 @@ export const getProductReviews = async (
   query = viewerId
     ? query.or(`hidden_at.is.null,user_id.eq.${viewerId}`)
     : query.is("hidden_at", null);
-  if (blockedIds.length > 0) {
-    // 탈퇴 회원 리뷰(user_id NULL)는 남긴다 — NULL은 NOT IN 비교가 참이 아니라 그냥 걸면 함께 빠진다
-    query = query.or(`user_id.is.null,user_id.not.in.(${blockedIds.join(",")})`);
-  }
-
   const { data, error } = await query;
   if (error) throw error;
 
-  return data.map((review) => ({
+  // 차단한 회원 리뷰는 서버에서 뺀다 (탈퇴 회원 리뷰 user_id NULL은 차단 대상 아님)
+  const isBlocked = (userId: string | null) => !!userId && blockedIds.includes(userId);
+  const blockedCount = data.filter((review) => isBlocked(review.user_id)).length;
+
+  const reviews = data.filter((review) => !isBlocked(review.user_id)).map((review) => ({
     id: review.id,
     authorId: review.user_id,
     isMine: !!viewerId && review.user_id === viewerId,
@@ -79,9 +82,11 @@ export const getProductReviews = async (
     sellerRepliedAt: review.seller_replied_at,
     editedAt: review.edited_at,
   }));
+
+  return { reviews, blockedCount };
 };
 
-export type ProductReview = Awaited<ReturnType<typeof getProductReviews>>[number];
+export type ProductReview = Awaited<ReturnType<typeof getProductReviews>>["reviews"][number];
 
 /**
  * 사용자가 작성한 리뷰 목록 조회 (마이페이지 "내가 쓴 리뷰", 최신순)
@@ -168,17 +173,6 @@ export const getUserReviewCount = async (client: Client, userId: string) => {
 /**
  * 상품 평점 요약 (평균, 개수) — 리뷰가 없으면 0
  */
-/**
- * 화면에 보이는 리뷰 목록으로 평점 요약 — 목록과 평균·개수가 어긋나지 않게 (2026-12)
- * (숨긴 리뷰·차단한 회원 리뷰는 getProductReviews에서 이미 빠짐, 숨긴 내 리뷰는 평균에서 제외)
- */
-export const summarizeRatings = (reviews: { rating: number; isHidden: boolean }[]) => {
-  const visible = reviews.filter((review) => !review.isHidden);
-  if (visible.length === 0) return { average: 0, count: 0 };
-  const total = visible.reduce((sum, review) => sum + review.rating, 0);
-  return { average: Math.round((total / visible.length) * 10) / 10, count: visible.length };
-};
-
 export const getProductRatingSummary = async (client: Client, productId: string) => {
   const { data, error } = await client
     .from("reviews")
