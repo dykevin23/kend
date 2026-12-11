@@ -60,12 +60,36 @@ function OrderTimeline({ order }: { order: Route.ComponentProps["loaderData"]["o
         </div>
       ))}
       {/* 진행 시각이 하나도 없으면 빈 상자 대신 현재 상태를 보여준다.
-          취소 시각은 DB에 따로 저장되지 않아 상태로만 표시 */}
+          취소 시각은 따로 저장되지 않아 상태로만 표시 (환불 완료 시각은 refunded_at) */}
       {isCancelled ? (
-        <div className="flex items-center justify-between text-xs">
-          <span className="text-gray-600">주문취소</span>
-          <span className="font-medium text-red-500">취소 완료</span>
-        </div>
+        <>
+          <div className="flex items-center justify-between text-xs">
+            <span className="text-gray-600">주문취소</span>
+            <span className="font-medium text-red-500">
+              {order.cancelledBy === "SELLER"
+                ? "판매자 취소"
+                : order.cancelledBy === "SYSTEM"
+                  ? "자동 취소"
+                  : "취소 완료"}
+            </span>
+          </div>
+          {/* 판매자·자동 취소는 구매자가 이유를 모르므로 사유를 보여준다 (구매자 본인 취소는 생략) */}
+          {order.cancelReason && order.cancelledBy !== "BUYER" && (
+            <div className="flex items-start justify-between gap-4 text-xs">
+              <span className="shrink-0 text-gray-600">취소 사유</span>
+              <span className="text-right text-gray-900 break-keep">{order.cancelReason}</span>
+            </div>
+          )}
+          {/* 취소 주체가 기록된 건(2026-12 이후)만 환불 상태를 안다 */}
+          {order.cancelledBy && (
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-gray-600">환불</span>
+              <span className="text-gray-900">
+                {order.refundedAt ? `환불 완료 ${formatDate(order.refundedAt)}` : "환불 처리 중"}
+              </span>
+            </div>
+          )}
+        </>
       ) : (
         doneSteps.length === 0 && (
           <div className="flex items-center justify-between text-xs">

@@ -325,6 +325,9 @@ export const getOrderGroupDetail = async (
         shipping_fee,
         total_amount,
         confirmed_at,
+        cancelled_by,
+        cancel_reason,
+        refunded_at,
         order_items (
           id,
           product_id,
@@ -394,6 +397,10 @@ export const getOrderGroupDetail = async (
       shippingFee: order.shipping_fee,
       totalAmount: order.total_amount,
       confirmedAt: order.confirmed_at,
+      // 취소·환불 (2026-12) — 판매자·자동취소 사유와 환불 완료 여부를 구매자 주문 상세에 표시
+      cancelledBy: order.cancelled_by,
+      cancelReason: order.cancel_reason,
+      refundedAt: order.refunded_at,
       delivery: order.deliveries[0]
         ? {
             status: order.deliveries[0].status,
