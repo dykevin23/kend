@@ -172,6 +172,9 @@
 - ✅ RLS 정책 dev 적용 (`app/sql/policies/rls_policies.sql`, kend `d9dff19`·`f61def4`) — 역할별 DB 시험 + kend·seller 앱 흐름 테스트 통과 (12-10, 사용자)
 - ✅ 운영 적용 (12-10): seller master `1596d12` → 운영 DB rls_policies.sql(45/45 테이블, 정책 85) + get_growth_percentile_history.sql → kend master. 공개 키 비로그인 조회 차단 확인
 - 남은 확인: 구매확정·반품 신청 흐름(첫 배송완료 건), 운영 관리자 계정은 DB에서 role 지정 필요(회원이 직접 변경 불가)
+- ✅ **D Storage 정책** (12-11): `app/sql/policies/storage_policies.sql` — 상품 이미지는 `can_write_product_folder()`(내 판매사 상품 폴더 / 아직 상품 없는 새 폴더는 판매사 소속만), 로고·배너는 `is_my_seller_code()`, 리뷰·프로필 사진은 본인 폴더, 목록·다운로드는 쓰기 범위와 같게. 역할 시뮬레이션 36건 + 앱 테스트 → 운영 적용(비로그인 목록 빈 결과·업로드 403). 코드 변경 없음
+- ✅ 관련 (12-11): 리뷰 신고·차단(Apple 1.2, `review_reports`·`user_blocks`·숨긴 리뷰 RLS) 운영 적용 — 이용약관 금지 콘텐츠·제재 조항은 **B 약관 작업**에서
+- **다음 = B 약관 동의·버전 관리**
 - 다음: D Storage 정책 → B 약관 동의
 
 ### seller 전달 (dev에서 지금 깨지는 곳 — 숨긴 칼럼 직접 조회)
