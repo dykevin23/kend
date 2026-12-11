@@ -1,3 +1,5 @@
+import { useState } from "react";
+import ImageViewer from "~/common/components/image-viewer";
 import StarRating from "~/common/components/star-rating";
 
 interface ProductReviewCardProps {
@@ -17,6 +19,8 @@ export default function ProductReviewCard({
   imageUrls = [],
   sellerReply,
 }: ProductReviewCardProps) {
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+
   return (
     <div className="flex flex-col items-start gap-2.5 self-stretch">
       <div className="flex flex-col justify-center items-start gap-1 self-stretch">
@@ -47,13 +51,16 @@ export default function ProductReviewCard({
 
         {imageUrls.length > 0 && (
           <div className="flex px-2.5 items-center gap-1.5 overflow-x-auto self-stretch">
-            {imageUrls.map((url) => (
-              <img
+            {imageUrls.map((url, index) => (
+              <button
                 key={url}
-                src={url}
-                alt="리뷰 사진"
-                className="size-16 shrink-0 rounded-md object-cover"
-              />
+                type="button"
+                onClick={() => setViewerIndex(index)}
+                className="shrink-0 rounded-md focus-visible:outline-2 focus-visible:outline-primary"
+                aria-label={`리뷰 사진 ${index + 1} 크게 보기`}
+              >
+                <img src={url} alt="리뷰 사진" className="size-16 rounded-md object-cover" />
+              </button>
             ))}
           </div>
         )}
@@ -67,6 +74,12 @@ export default function ProductReviewCard({
           </div>
         )}
       </div>
+      <ImageViewer
+        images={imageUrls}
+        openIndex={viewerIndex}
+        onClose={() => setViewerIndex(null)}
+        alt="리뷰 사진"
+      />
     </div>
   );
 }

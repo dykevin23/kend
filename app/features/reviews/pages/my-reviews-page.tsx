@@ -1,6 +1,8 @@
 import { DateTime } from "luxon";
+import { useState } from "react";
 import { Link, redirect, useLoaderData } from "react-router";
 import Content from "~/common/components/content";
+import ImageViewer from "~/common/components/image-viewer";
 import StarRating from "~/common/components/star-rating";
 import { makeSSRClient } from "~/supa-client";
 import { getUserReviews } from "../queries";
@@ -29,6 +31,8 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
 
 export default function MyReviewsPage() {
   const { reviews, isFiltered } = useLoaderData<typeof loader>();
+  // 확대 보기 중인 리뷰 사진 (어느 리뷰의 몇 번째 사진인지)
+  const [viewer, setViewer] = useState<{ images: string[]; index: number } | null>(null);
 
   return (
     <Content
@@ -41,13 +45,16 @@ export default function MyReviewsPage() {
       ) : (
         <div className="flex flex-col w-full">
           {reviews.map((review) => (
-            <Link
+            <div
               key={review.id}
-              to={`/products/${review.product.productCode}`}
-              prefetch="intent"
               className="flex flex-col gap-2 px-4 py-4 border-b border-muted/20"
             >
-              <div className="flex items-center gap-3">
+              {/* 상품 정보 줄만 상품 상세로 이동 (별점·내용·사진은 이동하지 않음) */}
+              <Link
+                to={`/products/${review.product.productCode}`}
+                prefetch="intent"
+                className="flex items-center gap-3"
+              >
                 {review.product.mainImage ? (
                   <img
                     src={review.product.mainImage}
@@ -70,7 +77,7 @@ export default function MyReviewsPage() {
                     {review.product.salePrice.toLocaleString()}원
                   </span>
                 </div>
-              </div>
+              </Link>
               <div className="flex items-center justify-between">
                 <StarRating score={review.rating} />
                 <span className="text-xs text-muted/50 whitespace-nowrap">
@@ -82,13 +89,20 @@ export default function MyReviewsPage() {
               </p>
               {review.imageUrls.length > 0 && (
                 <div className="flex items-center gap-1.5 overflow-x-auto">
-                  {review.imageUrls.map((url) => (
-                    <img
+                  {review.imageUrls.map((url, index) => (
+                    <button
                       key={url}
-                      src={url}
-                      alt="리뷰 사진"
-                      className="size-16 shrink-0 rounded-md object-cover"
-                    />
+                      type="button"
+                      onClick={() => setViewer({ images: review.imageUrls, index })}
+                      className="shrink-0 rounded-md focus-visible:outline-2 focus-visible:outline-primary"
+                      aria-label={`리뷰 사진 ${index + 1} 크게 보기`}
+                    >
+                      <img
+                        src={url}
+                        alt="리뷰 사진"
+                        className="size-16 rounded-md object-cover"
+                      />
+                    </button>
                   ))}
                 </div>
               )}
@@ -100,10 +114,16 @@ export default function MyReviewsPage() {
                   </span>
                 </div>
               )}
-            </Link>
+            </div>
           ))}
         </div>
       )}
+      <ImageViewer
+        images={viewer?.images ?? []}
+        openIndex={viewer?.index ?? null}
+        onClose={() => setViewer(null)}
+        alt="리뷰 사진"
+      />
     </Content>
   );
 }
