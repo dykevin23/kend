@@ -24,7 +24,7 @@ import { cn } from "~/lib/utils";
 import Divider from "~/common/components/divider";
 import { makeSSRClient } from "~/supa-client";
 import { getProductByCode, type ProductDetail } from "../queries";
-import { getProductRatingSummary, getProductReviews } from "~/features/reviews/queries";
+import { getProductReviews, summarizeRatings } from "~/features/reviews/queries";
 import {
   Carousel,
   CarouselContent,
@@ -64,10 +64,9 @@ export const loader = async ({ request, params }: Route.LoaderArgs) => {
     data: { user },
   } = await client.auth.getUser();
 
-  const [ratingSummary, reviews] = await Promise.all([
-    getProductRatingSummary(client, product.id),
-    getProductReviews(client, product.id, user?.id),
-  ]);
+  // 평점 요약은 화면에 보이는 리뷰 목록으로 계산 (차단·숨김 반영, 목록과 개수 일치)
+  const reviews = await getProductReviews(client, product.id, user?.id);
+  const ratingSummary = summarizeRatings(reviews);
 
   if (user) {
     const [liked, userProfile, defaultAddress] = await Promise.all([

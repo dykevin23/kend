@@ -20,6 +20,8 @@ interface ProductReviewCardProps {
   isHidden?: boolean;
   /** 로그인 상태 — 비로그인은 메뉴 없음 */
   canModerate?: boolean;
+  onBlock?: (authorId: string) => void;
+  onBlockFailed?: (authorId: string) => void;
 }
 
 export default function ProductReviewCard({
@@ -35,6 +37,8 @@ export default function ProductReviewCard({
   isMine = false,
   isHidden = false,
   canModerate = false,
+  onBlock,
+  onBlockFailed,
 }: ProductReviewCardProps) {
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
 
@@ -50,7 +54,13 @@ export default function ProductReviewCard({
               </span>
             </div>
             {canModerate && !isMine && reviewId && authorId && (
-              <ReviewMoreMenu reviewId={reviewId} authorId={authorId} authorName={authorName} />
+              <ReviewMoreMenu
+                reviewId={reviewId}
+                authorId={authorId}
+                authorName={authorName}
+                onBlock={onBlock}
+                onBlockFailed={onBlockFailed}
+              />
             )}
           </div>
         </div>

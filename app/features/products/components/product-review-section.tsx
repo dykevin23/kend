@@ -1,4 +1,4 @@
-import { forwardRef } from "react";
+import { forwardRef, useState } from "react";
 import { DateTime } from "luxon";
 import ProductReviewCard from "./product-review-card";
 import type { ProductReview } from "~/features/reviews/queries";
@@ -10,7 +10,16 @@ interface ProductReviewSectionProps {
 }
 
 const ProductReviewSection = forwardRef<HTMLDivElement, ProductReviewSectionProps>(
-  ({ reviews, canModerate = false }, ref) => {
+  ({ reviews: allReviews, canModerate = false }, ref) => {
+    // 방금 차단한 회원 — 서버 재검증 전에도 바로 숨긴다 (실패하면 되돌림)
+    const [blockedNow, setBlockedNow] = useState<string[]>([]);
+    const reviews = allReviews.filter(
+      (review) => !review.authorId || !blockedNow.includes(review.authorId)
+    );
+    const handleBlock = (authorId: string) => setBlockedNow((prev) => [...prev, authorId]);
+    const handleBlockFailed = (authorId: string) =>
+      setBlockedNow((prev) => prev.filter((id) => id !== authorId));
+
     return (
       <div ref={ref} className="flex w-full px-5 py-5 flex-col items-start gap-2.5">
         <div className="flex py-1 items-center gap-2 self-stretch">
@@ -44,6 +53,8 @@ const ProductReviewSection = forwardRef<HTMLDivElement, ProductReviewSectionProp
               isMine={review.isMine}
               isHidden={review.isHidden}
               canModerate={canModerate}
+              onBlock={handleBlock}
+              onBlockFailed={handleBlockFailed}
             />
           ))
         )}

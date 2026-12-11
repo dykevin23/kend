@@ -19,6 +19,10 @@ interface ReviewMoreMenuProps {
   reviewId: string;
   authorId: string;
   authorName: string;
+  /** 차단 확정 즉시 화면에서 숨기기 (서버 재검증을 기다리지 않음) */
+  onBlock?: (authorId: string) => void;
+  /** 서버 저장 실패 시 다시 보이기 */
+  onBlockFailed?: (authorId: string) => void;
 }
 
 type ActionResult = { success: boolean; error?: string; alreadyReported?: boolean };
@@ -27,7 +31,13 @@ type ActionResult = { success: boolean; error?: string; alreadyReported?: boolea
  * 남의 리뷰 "⋯" 메뉴 — 신고하기 / 이 사용자 차단하기 (2026-12, Apple 1.2)
  * 차단하면 상품 화면이 다시 불러와지며 그 회원의 리뷰가 빠진다(fetcher 제출 후 재검증).
  */
-export default function ReviewMoreMenu({ reviewId, authorId, authorName }: ReviewMoreMenuProps) {
+export default function ReviewMoreMenu({
+  reviewId,
+  authorId,
+  authorName,
+  onBlock,
+  onBlockFailed,
+}: ReviewMoreMenuProps) {
   const fetcher = useFetcher<ActionResult>();
   const { alert } = useAlert();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -42,6 +52,7 @@ export default function ReviewMoreMenu({ reviewId, authorId, authorName }: Revie
     const done = pending;
     setPending(null);
     if (!fetcher.data.success) {
+      if (done === "block") onBlockFailed?.(authorId);
       alert({ title: "처리하지 못했어요", message: fetcher.data.error ?? "다시 시도해 주세요.", primaryButton: { label: "확인" } });
       return;
     }
@@ -80,6 +91,7 @@ export default function ReviewMoreMenu({ reviewId, authorId, authorName }: Revie
       primaryButton: {
         label: "차단",
         onClick: () => {
+          onBlock?.(authorId);
           setPending("block");
           fetcher.submit(
             { intent: "block", userId: authorId },

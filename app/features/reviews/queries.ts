@@ -58,7 +58,8 @@ export const getProductReviews = async (
     ? query.or(`hidden_at.is.null,user_id.eq.${viewerId}`)
     : query.is("hidden_at", null);
   if (blockedIds.length > 0) {
-    query = query.not("user_id", "in", `(${blockedIds.join(",")})`);
+    // 탈퇴 회원 리뷰(user_id NULL)는 남긴다 — NULL은 NOT IN 비교가 참이 아니라 그냥 걸면 함께 빠진다
+    query = query.or(`user_id.is.null,user_id.not.in.(${blockedIds.join(",")})`);
   }
 
   const { data, error } = await query;
@@ -167,6 +168,17 @@ export const getUserReviewCount = async (client: Client, userId: string) => {
 /**
  * 상품 평점 요약 (평균, 개수) — 리뷰가 없으면 0
  */
+/**
+ * 화면에 보이는 리뷰 목록으로 평점 요약 — 목록과 평균·개수가 어긋나지 않게 (2026-12)
+ * (숨긴 리뷰·차단한 회원 리뷰는 getProductReviews에서 이미 빠짐, 숨긴 내 리뷰는 평균에서 제외)
+ */
+export const summarizeRatings = (reviews: { rating: number; isHidden: boolean }[]) => {
+  const visible = reviews.filter((review) => !review.isHidden);
+  if (visible.length === 0) return { average: 0, count: 0 };
+  const total = visible.reduce((sum, review) => sum + review.rating, 0);
+  return { average: Math.round((total / visible.length) * 10) / 10, count: visible.length };
+};
+
 export const getProductRatingSummary = async (client: Client, productId: string) => {
   const { data, error } = await client
     .from("reviews")
