@@ -53,6 +53,7 @@ export default [
   ...prefix("orders", [
     index("features/orders/pages/orders-page.tsx"),
     route("/action", "features/orders/pages/order-action.ts"),
+    route("/complete/:orderNumber", "features/orders/pages/order-complete-page.tsx"),
     route("/:orderGroupId", "features/orders/pages/order-detail-page.tsx"),
   ]),
   ...prefix("payments", [

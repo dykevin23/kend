@@ -52,7 +52,7 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
 
   // 이미 결제 완료된 주문인지 확인
   if (orderGroup.status === "paid") {
-    return redirect(`/orders?payment_success=true&orderNumber=${orderId}&amount=${amount}`);
+    return redirect(`/orders/complete/${orderId}`);
   }
 
   if (orderGroup.total_amount !== amount) {
@@ -149,8 +149,8 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
     }
   }
 
-  // 결제 성공 → 주문 내역 페이지로 redirect (히스토리에 이 페이지 안 남음)
-  return redirect(`/orders?payment_success=true&orderNumber=${orderId}&amount=${amount}`);
+  // 결제 성공 → 주문 완료 화면으로 redirect (히스토리에 이 페이지 안 남음, 2026-12 전용 화면)
+  return redirect(`/orders/complete/${orderId}`);
 };
 
 /**

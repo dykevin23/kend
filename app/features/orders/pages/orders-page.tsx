@@ -1,7 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useLoaderData, useSearchParams } from "react-router";
-import PushPromptCard from "~/features/notifications/components/push-prompt-card";
-import { Search, CheckCircle } from "lucide-react";
+import { Search } from "lucide-react";
 import Content from "~/common/components/content";
 import { Input } from "~/common/components/ui/input";
 import { makeSSRClient } from "~/supa-client";
@@ -48,34 +47,6 @@ export default function OrdersPage() {
   const { result, reviewedDeliveryItems } = useLoaderData<typeof loader>();
   const [searchParams, setSearchParams] = useSearchParams();
   const [searchKeyword, setSearchKeyword] = useState("");
-  const [paymentSuccess, setPaymentSuccess] = useState<{
-    orderNumber: string;
-    amount: number;
-  } | null>(null);
-  // 결제 직후 진입이면 알림 권한 안내 카드 (배너와 달리 자동으로 숨기지 않음)
-  const [justPaid, setJustPaid] = useState(false);
-
-  // 결제 성공 후 redirect로 넘어온 경우 메시지 표시
-  useEffect(() => {
-    if (searchParams.get("payment_success") === "true") {
-      const orderNumber = searchParams.get("orderNumber") ?? "";
-      const amount = Number(searchParams.get("amount") ?? 0);
-      setPaymentSuccess({ orderNumber, amount });
-      setJustPaid(true);
-
-      // URL에서 결제 관련 파라미터 제거
-      const newParams = new URLSearchParams(searchParams);
-      newParams.delete("payment_success");
-      newParams.delete("orderNumber");
-      newParams.delete("amount");
-      setSearchParams(newParams, { replace: true });
-
-      // 5초 후 메시지 자동 숨김
-      const timer = setTimeout(() => setPaymentSuccess(null), 5000);
-      return () => clearTimeout(timer);
-    }
-  }, []);
-
   const currentFilter = (searchParams.get("filter") as OrderTabFilter) || "all";
 
   const handleTabChange = (filter: OrderTabFilter) => {
@@ -106,35 +77,6 @@ export default function OrdersPage() {
   return (
     <Content pullToRefresh headerPorps={{ title: "주문/배송", useRight: false }}>
       <div className="flex flex-col w-full bg-gray-50 min-h-full">
-        {/* 결제 성공 배너 */}
-        {paymentSuccess && (
-          <div className="flex items-center gap-3 px-4 py-3 bg-green-50 border-b border-green-200">
-            <CheckCircle className="size-5 text-green-600 shrink-0" />
-            <div className="flex flex-col gap-0.5">
-              <span className="text-sm font-bold text-green-800">
-                결제가 완료되었습니다
-              </span>
-              <span className="text-xs text-green-700">
-                주문번호: {paymentSuccess.orderNumber} · {paymentSuccess.amount.toLocaleString()}원
-              </span>
-            </div>
-            <button
-              className="ml-auto text-green-600 text-xs"
-              onClick={() => setPaymentSuccess(null)}
-            >
-              닫기
-            </button>
-          </div>
-        )}
-
-        {justPaid && (
-          <PushPromptCard
-            title="배송 소식을 알림으로 받아보세요"
-            description="상품 발송, 배송 완료, 문의 답변을 바로 알려드려요."
-            source="order"
-          />
-        )}
-
         {/* 검색 영역 */}
         <div className="px-4 py-3 bg-white">
           <div className="relative">

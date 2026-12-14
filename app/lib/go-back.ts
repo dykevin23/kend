@@ -32,6 +32,7 @@ export const parentPathOf = (pathname: string): string | null => {
     [/^\/search$/, HOME],
     [/^\/notifications$/, HOME],
     [/^\/payments\//, HOME],
+    [/^\/orders\/complete\//, HOME],
     [/^\/orders$/, "/myPage"],
     [/^\/orders\/[^/]+$/, "/orders"],
     [/^\/children\/submit$/, "/children"],
