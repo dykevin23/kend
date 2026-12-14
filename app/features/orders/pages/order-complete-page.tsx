@@ -28,10 +28,9 @@ export const loader = async ({ request, params }: Route.LoaderArgs) => {
     .eq("user_id", user.id)
     .maybeSingle();
 
-  // 결제가 끝난 내 주문만 — 아니면 주문/배송으로
-  if (!group || !["paid", "partially_refunded", "refunded", "cancelled"].includes(group.status)) {
-    return redirect("/orders", { headers });
-  }
+  // 내 주문이 아니면 주문/배송으로, 결제 완료가 아닌 상태(나중에 취소·환불된 뒤 다시 열기 등)면 주문 상세로
+  if (!group) return redirect("/orders", { headers });
+  if (group.status !== "paid") return redirect(`/orders/${group.id}`, { headers });
 
   const [order, { data: payment }] = await Promise.all([
     getOrderGroupDetail(client, group.id, user.id),
