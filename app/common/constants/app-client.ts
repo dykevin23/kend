@@ -34,6 +34,7 @@ export const PUBLIC_PATH_PREFIXES = [
   "/terms",
   "/privacy",
   "/refund-policy",
+  "/marketing",
   "/intro",
   "/support",
   "/myPage/terms",
@@ -43,4 +44,14 @@ export const PUBLIC_PATH_PREFIXES = [
 
 export function isPublicPath(pathname: string): boolean {
   return pathname === "/" || PUBLIC_PATH_PREFIXES.some((p) => pathname.startsWith(p));
+}
+
+/**
+ * 로그인했어도 약관 동의 확인 관문(root loader)을 거치지 않는 경로 (2026-12)
+ * - 공개 경로(로그인·약관 문서 등) — 동의 화면 자체와 "전문 보기"가 여기 있어서
+ * - 결제 처리(/payments) — 결제창에서 돌아오는 중간에 끊으면 결제 확정이 안 된다
+ * - 서버 간 호출(/api)
+ */
+export function isConsentExempt(pathname: string): boolean {
+  return isPublicPath(pathname) || pathname.startsWith("/payments") || pathname.startsWith("/api");
 }

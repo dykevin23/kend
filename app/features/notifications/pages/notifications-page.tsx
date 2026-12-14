@@ -3,6 +3,7 @@ import { Link, redirect, useFetcher, useLoaderData, useNavigate } from "react-ro
 import { DateTime } from "luxon";
 import {
   EyeOff,
+  Gift,
   Bell,
   MessageCircle,
   Package,
@@ -64,6 +65,7 @@ const TYPE_ICON: Record<UserNotification["type"], typeof Bell> = {
   return_approved: RotateCcw,
   inquiry_answered: MessageCircle,
   review_hidden: EyeOff,
+  marketing: Gift,
 };
 
 const formatTime = (iso: string) => {

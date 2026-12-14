@@ -58,7 +58,8 @@ export const pushTokens = pgTable(
 
 /**
  * 알림 수신 설정 — 행이 없으면 기본값(주문·문의 켜짐)으로 본다.
- * marketing은 2차(광고성 수신 동의 기록과 함께) — 지금은 화면에 노출하지 않는다.
+ * marketing: 혜택·이벤트(광고성) 수신 — 가입 시 선택 동의·알림 설정에서 변경, 바뀔 때마다 user_consents에 기록 (2026-12)
+ * marketing_updated_at: 마지막 동의·철회 시각 — 정보통신망법상 2년마다 수신 동의 여부 재안내 기준
  */
 export const notificationSettings = pgTable(
   "notification_settings",
@@ -69,6 +70,7 @@ export const notificationSettings = pgTable(
     order_updates: boolean().notNull().default(true),
     inquiry_updates: boolean().notNull().default(true),
     marketing: boolean().notNull().default(false),
+    marketing_updated_at: timestamp({ withTimezone: true }),
     updated_at: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -101,6 +103,7 @@ export const notificationSettings = pgTable(
  * - return_approved: 반품 승인 (판매자)
  * - inquiry_answered: 문의 답변 등록 (판매자)
  * - review_hidden: 내 리뷰가 신고·운영 정책으로 숨김 처리됨 (2026-12, Apple 1.2)
+ * - marketing: 혜택·이벤트(광고성) — 마케팅 수신 동의한 회원에게만, 제목 "(광고)", 야간(21~08시) 발송 안 함
  */
 export const notificationType = pgEnum("notification_type", [
   "order_paid",
@@ -111,6 +114,7 @@ export const notificationType = pgEnum("notification_type", [
   "return_approved",
   "inquiry_answered",
   "review_hidden",
+  "marketing",
 ]);
 
 /**

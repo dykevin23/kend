@@ -50,6 +50,9 @@ export const getUnreadNotificationCount = async (client: Client, userId: string)
 export interface NotificationPreferences {
   orderUpdates: boolean;
   inquiryUpdates: boolean;
+  /** 혜택·이벤트(광고성) 수신 동의 — 기본 꺼짐 (2026-12) */
+  marketing: boolean;
+  marketingUpdatedAt: string | null;
 }
 
 /** 알림 수신 설정 — 행이 없으면 기본값(모두 켜짐) */
@@ -59,7 +62,7 @@ export const getNotificationPreferences = async (
 ): Promise<NotificationPreferences> => {
   const { data, error } = await client
     .from("notification_settings")
-    .select("order_updates, inquiry_updates")
+    .select("order_updates, inquiry_updates, marketing, marketing_updated_at")
     .eq("user_id", userId)
     .maybeSingle();
 
@@ -68,5 +71,7 @@ export const getNotificationPreferences = async (
   return {
     orderUpdates: data?.order_updates ?? true,
     inquiryUpdates: data?.inquiry_updates ?? true,
+    marketing: data?.marketing ?? false,
+    marketingUpdatedAt: data?.marketing_updated_at ?? null,
   };
 };

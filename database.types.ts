@@ -689,6 +689,54 @@ export type Database = {
           },
         ]
       }
+      legal_documents: {
+        Row: {
+          content: string
+          created_at: string
+          created_by: string | null
+          effective_at: string
+          id: string
+          published_at: string | null
+          summary: string | null
+          title: string
+          type: Database["public"]["Enums"]["legal_document_type"]
+          version: number
+        }
+        ComputedFields: never
+        Insert: {
+          content: string
+          created_at?: string
+          created_by?: string | null
+          effective_at: string
+          id?: string
+          published_at?: string | null
+          summary?: string | null
+          title: string
+          type: Database["public"]["Enums"]["legal_document_type"]
+          version: number
+        }
+        Update: {
+          content?: string
+          created_at?: string
+          created_by?: string | null
+          effective_at?: string
+          id?: string
+          published_at?: string | null
+          summary?: string | null
+          title?: string
+          type?: Database["public"]["Enums"]["legal_document_type"]
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "legal_documents_created_by_profiles_profile_id_fk"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["profile_id"]
+          },
+        ]
+      }
       main_categories: {
         Row: {
           code: string
@@ -760,6 +808,7 @@ export type Database = {
         Row: {
           inquiry_updates: boolean
           marketing: boolean
+          marketing_updated_at: string | null
           order_updates: boolean
           updated_at: string
           user_id: string
@@ -768,6 +817,7 @@ export type Database = {
         Insert: {
           inquiry_updates?: boolean
           marketing?: boolean
+          marketing_updated_at?: string | null
           order_updates?: boolean
           updated_at?: string
           user_id: string
@@ -775,6 +825,7 @@ export type Database = {
         Update: {
           inquiry_updates?: boolean
           marketing?: boolean
+          marketing_updated_at?: string | null
           order_updates?: boolean
           updated_at?: string
           user_id?: string
@@ -2311,6 +2362,55 @@ export type Database = {
           },
         ]
       }
+      user_consents: {
+        Row: {
+          agreed: boolean
+          created_at: string
+          document_id: string | null
+          id: string
+          source: string
+          type: Database["public"]["Enums"]["consent_type"]
+          user_id: string
+          version: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          agreed: boolean
+          created_at?: string
+          document_id?: string | null
+          id?: string
+          source: string
+          type: Database["public"]["Enums"]["consent_type"]
+          user_id: string
+          version?: number | null
+        }
+        Update: {
+          agreed?: boolean
+          created_at?: string
+          document_id?: string | null
+          id?: string
+          source?: string
+          type?: Database["public"]["Enums"]["consent_type"]
+          user_id?: string
+          version?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_consents_document_id_legal_documents_id_fk"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "legal_documents"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_consents_user_id_profiles_profile_id_fk"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["profile_id"]
+          },
+        ]
+      }
     }
     Views: {
       admin_sellers_private: {
@@ -2432,6 +2532,10 @@ export type Database = {
       }
     }
     Functions: {
+      admin_send_marketing: {
+        Args: { p_body: string; p_title: string; p_url?: string }
+        Returns: number
+      }
       admin_set_review_hidden: {
         Args: { p_hidden: boolean; p_reason?: string; p_review_id: string }
         Returns: undefined
@@ -2480,6 +2584,27 @@ export type Database = {
           user_id: string
         }[]
       }
+      current_legal_documents: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          content: string
+          created_at: string
+          created_by: string | null
+          effective_at: string
+          id: string
+          published_at: string | null
+          summary: string | null
+          title: string
+          type: Database["public"]["Enums"]["legal_document_type"]
+          version: number
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "legal_documents"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       decrement_stock: {
         Args: { p_quantity: number; p_sku_id: string }
         Returns: undefined
@@ -2513,6 +2638,15 @@ export type Database = {
           measured_at: string
           percentile: number
           value: number
+        }[]
+      }
+      get_missing_consents: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          document_id: string
+          title: string
+          type: Database["public"]["Enums"]["consent_type"]
+          version: number
         }[]
       }
       get_my_phone: { Args: Record<PropertyKey, never>; Returns: string }
@@ -2562,6 +2696,7 @@ export type Database = {
       admin_address_type: "SHIPPING" | "RETURN"
       bundle_delivery_type: "AVAILABLE" | "UNAVAILABLE"
       child_gender: "boy" | "girl"
+      consent_type: "TERMS" | "PRIVACY" | "MARKETING" | "AGE_14"
       courier_company:
         | "CJ"
         | "POST"
@@ -2598,6 +2733,7 @@ export type Database = {
       inquiry_category: "DELIVERY" | "PRODUCT" | "PAYMENT" | "ETC"
       inquiry_status: "pending" | "answered"
       island_delivery_type: "AVAILABLE" | "UNAVAILABLE"
+      legal_document_type: "TERMS" | "PRIVACY" | "REFUND" | "MARKETING"
       notice_target: "ALL" | "SELLER" | "BUYER"
       notification_type:
         | "order_paid"
@@ -2608,6 +2744,7 @@ export type Database = {
         | "return_approved"
         | "inquiry_answered"
         | "review_hidden"
+        | "marketing"
       order_cancelled_by: "BUYER" | "SELLER" | "SYSTEM"
       order_group_status:
         | "payment_in_progress"
@@ -2795,6 +2932,7 @@ export const Constants = {
       admin_address_type: ["SHIPPING", "RETURN"],
       bundle_delivery_type: ["AVAILABLE", "UNAVAILABLE"],
       child_gender: ["boy", "girl"],
+      consent_type: ["TERMS", "PRIVACY", "MARKETING", "AGE_14"],
       courier_company: [
         "CJ",
         "POST",
@@ -2835,6 +2973,7 @@ export const Constants = {
       inquiry_category: ["DELIVERY", "PRODUCT", "PAYMENT", "ETC"],
       inquiry_status: ["pending", "answered"],
       island_delivery_type: ["AVAILABLE", "UNAVAILABLE"],
+      legal_document_type: ["TERMS", "PRIVACY", "REFUND", "MARKETING"],
       notice_target: ["ALL", "SELLER", "BUYER"],
       notification_type: [
         "order_paid",
@@ -2845,6 +2984,7 @@ export const Constants = {
         "return_approved",
         "inquiry_answered",
         "review_hidden",
+        "marketing",
       ],
       order_cancelled_by: ["BUYER", "SELLER", "SYSTEM"],
       order_group_status: [

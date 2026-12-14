@@ -35,7 +35,7 @@ export const markAllNotificationsRead = async (client: Client, userId: string) =
 export const saveNotificationPreferences = async (
   client: Client,
   userId: string,
-  prefs: NotificationPreferences
+  prefs: Pick<NotificationPreferences, "orderUpdates" | "inquiryUpdates">
 ) => {
   const { error } = await client.from("notification_settings").upsert({
     user_id: userId,

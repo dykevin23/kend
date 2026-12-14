@@ -288,6 +288,13 @@
       "when": 1796966199829,
       "tag": "0040_mean_george_stacy",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797213820199,
+      "tag": "0041_lazy_sphinx",
+      "breakpoints": true
     }
   ]
 }

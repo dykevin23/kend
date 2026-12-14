@@ -90,6 +90,28 @@ BEGIN
     RETURN;
   END IF;
 
+  -- 혜택·이벤트(광고성, 2026-12): 정보통신망법 제50조
+  --  - 수신 동의한 회원에게만 (동의 안 했으면 알림함에도 남기지 않는다 — 설정 행이 없으면 미동의)
+  --  - 야간(21~08시, 한국 시간)에는 별도 동의가 필요 → 보내지 않는다
+  --  - 제목 앞 "(광고)", 본문에 수신 거부 방법
+  IF p_type = 'marketing' THEN
+    IF NOT coalesce((SELECT s.marketing FROM notification_settings s WHERE s.user_id = p_user_id), false) THEN
+      RETURN;
+    END IF;
+    IF extract(hour FROM now() AT TIME ZONE 'Asia/Seoul') >= 21
+       OR extract(hour FROM now() AT TIME ZONE 'Asia/Seoul') < 8 THEN
+      RETURN;
+    END IF;
+    INSERT INTO notifications (user_id, type, title, body, url, push_status)
+    VALUES (
+      p_user_id, p_type,
+      CASE WHEN p_title LIKE '(광고)%' THEN p_title ELSE '(광고) ' || p_title END,
+      p_body || E'\n수신 거부: 마이페이지 > 알림 설정',
+      p_url, 'pending'
+    );
+    RETURN;
+  END IF;
+
   SELECT CASE WHEN p_type = 'inquiry_answered' THEN s.inquiry_updates
               ELSE s.order_updates END
     INTO v_enabled
@@ -106,6 +128,38 @@ $$;
 
 REVOKE ALL ON FUNCTION public.enqueue_notification(uuid, notification_type, text, text, text)
   FROM PUBLIC, anon, authenticated;
+
+-- 관리자 혜택·이벤트 발송 (2026-12) — 마케팅 수신 동의한 회원 전체에게 쌓는다 (발송은 기존 send-push 흐름).
+-- 야간·미동의는 enqueue_notification이 거른다. 반환값 = 쌓인 건수 (야간이면 0 → 관리자 화면에서 안내)
+CREATE OR REPLACE FUNCTION public.admin_send_marketing(p_title text, p_body text, p_url text DEFAULT '/stores')
+RETURNS integer
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_user uuid;
+  v_before integer;
+  v_after integer;
+BEGIN
+  IF NOT is_admin() THEN
+    RAISE EXCEPTION '관리자만 혜택 알림을 보낼 수 있습니다' USING ERRCODE = '42501';
+  END IF;
+  IF coalesce(trim(p_title), '') = '' OR coalesce(trim(p_body), '') = '' THEN
+    RAISE EXCEPTION '제목과 내용을 입력해 주세요';
+  END IF;
+
+  SELECT count(*) INTO v_before FROM notifications WHERE type = 'marketing';
+  FOR v_user IN SELECT user_id FROM notification_settings WHERE marketing LOOP
+    PERFORM enqueue_notification(v_user, 'marketing', p_title, p_body, p_url);
+  END LOOP;
+  SELECT count(*) INTO v_after FROM notifications WHERE type = 'marketing';
+  RETURN v_after - v_before;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.admin_send_marketing(text, text, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.admin_send_marketing(text, text, text) TO authenticated;
 
 -- ------------------------------------------------------------
 -- 3. 상태 변경 트리거

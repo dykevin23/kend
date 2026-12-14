@@ -195,7 +195,7 @@ BEGIN
     'product_descriptions','product_details','product_images','product_likes','product_options',
     'product_returns','product_stock_keepings','product_views','products','profiles',
     'review_images','review_reports','reviews','seller_banners','seller_hashtags','settlement_items','store_likes',
-    'sub_categories','system_options','user_addresses','user_blocks'
+    'sub_categories','system_options','user_addresses','user_blocks','legal_documents','user_consents'
   ] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
   END LOOP;
@@ -423,6 +423,35 @@ DROP POLICY IF EXISTS user_blocks_own ON public.user_blocks;
 CREATE POLICY user_blocks_own ON public.user_blocks FOR ALL TO authenticated
   USING (blocker_id = auth.uid())
   WITH CHECK (blocker_id = auth.uid() AND blocked_id <> auth.uid());
+
+-- 약관·처리방침 (2026-12, 데이터 보호 묶음 B)
+-- 공개된 버전은 비로그인도 조회 (공개 약관 페이지·가입 전 약관 보기 — "비로그인 접근 없음" 원칙의 유일한 예외)
+-- 작성 중 버전은 관리자만, 공개된 버전은 수정·삭제 불가(동의 증명용)
+GRANT SELECT ON public.legal_documents TO anon;
+-- 비로그인은 is_admin() 실행 권한이 없어 정책을 나눈다
+DROP POLICY IF EXISTS legal_documents_public ON public.legal_documents;
+CREATE POLICY legal_documents_public ON public.legal_documents FOR SELECT TO anon
+  USING (published_at IS NOT NULL);
+DROP POLICY IF EXISTS legal_documents_select ON public.legal_documents;
+CREATE POLICY legal_documents_select ON public.legal_documents FOR SELECT TO authenticated
+  USING (published_at IS NOT NULL OR is_admin());
+DROP POLICY IF EXISTS legal_documents_admin_insert ON public.legal_documents;
+CREATE POLICY legal_documents_admin_insert ON public.legal_documents FOR INSERT TO authenticated
+  WITH CHECK (is_admin());
+DROP POLICY IF EXISTS legal_documents_admin_update ON public.legal_documents;
+CREATE POLICY legal_documents_admin_update ON public.legal_documents FOR UPDATE TO authenticated
+  USING (is_admin() AND published_at IS NULL) WITH CHECK (is_admin());
+DROP POLICY IF EXISTS legal_documents_admin_delete ON public.legal_documents;
+CREATE POLICY legal_documents_admin_delete ON public.legal_documents FOR DELETE TO authenticated
+  USING (is_admin() AND published_at IS NULL);
+
+-- 동의 기록: 본인 이름으로 등록만, 조회는 본인·관리자, 수정·삭제 없음 (쌓기만 — 증명용)
+DROP POLICY IF EXISTS user_consents_insert_own ON public.user_consents;
+CREATE POLICY user_consents_insert_own ON public.user_consents FOR INSERT TO authenticated
+  WITH CHECK (user_id = auth.uid());
+DROP POLICY IF EXISTS user_consents_select ON public.user_consents;
+CREATE POLICY user_consents_select ON public.user_consents FOR SELECT TO authenticated
+  USING (user_id = auth.uid() OR is_admin());
 
 DROP POLICY IF EXISTS inquiries_select ON public.inquiries;
 CREATE POLICY inquiries_select ON public.inquiries FOR SELECT TO authenticated

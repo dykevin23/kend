@@ -26,10 +26,11 @@ import { useAuthListener } from "./hooks/useAuthListener";
 import { useGoBack } from "~/hooks/useGoBack";
 import { hasInAppHistory, parentPathOf } from "~/lib/go-back";
 import { postNavState } from "~/lib/native-bridge";
+import { getMissingConsents } from "~/features/legal/queries";
 import { getCartCount } from "./features/carts/queries";
 import { getUnreadNotificationCount } from "./features/notifications/queries";
 import { refreshPushToken, syncPushToken } from "./features/notifications/push";
-import { APP_CLIENT_SCRIPT, isPublicPath } from "./common/constants/app-client";
+import { APP_CLIENT_SCRIPT, isConsentExempt, isPublicPath } from "./common/constants/app-client";
 import { captureError, initAnalytics, syncAnalyticsUser, trackPageview } from "./lib/analytics";
 
 export const links: Route.LinksFunction = () => [
@@ -89,10 +90,20 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
       return redirect("/auth/login?error=invalid_credentials", { headers });
     }
 
-    const [cartCount, unreadNotificationCount] = await Promise.all([
+    // 약관 동의 확인 관문 (2026-12): 가입 직후(이메일·소셜)·기존 회원·약관 개정 후 로그인 모두
+    // 지금 시행 중인 필수 문서에 동의한 기록이 없으면 동의 화면으로 (동의 화면·약관·결제 처리 중은 제외)
+    const url = new URL(request.url);
+    const pathname = url.pathname.replace(/\.data$/, "").replace(/^\/_root$/, "/");
+    const checkConsent = !isConsentExempt(pathname);
+    const [cartCount, unreadNotificationCount, missingConsents] = await Promise.all([
       getCartCount(client, user.id),
       getUnreadNotificationCount(client, user.id),
+      checkConsent ? getMissingConsents(client) : Promise.resolve([]),
     ]);
+    if (missingConsents.length > 0) {
+      const next = pathname + url.search;
+      return redirect(`/auth/consent?next=${encodeURIComponent(next)}`, { headers });
+    }
     return { user, cartCount, unreadNotificationCount };
   } else {
     const url = new URL(request.url);
