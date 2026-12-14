@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, type ChangeEvent } from "react";
+import { useGoBack } from "~/hooks/useGoBack";
 import { useFetcher, useLoaderData, useNavigate } from "react-router";
 import { Camera, Loader2, User } from "lucide-react";
 import Content from "~/common/components/content";
@@ -88,6 +89,7 @@ export default function EditProfilePage() {
   const { profile, storageImageUrl, email } = useLoaderData<typeof loader>();
   const fetcher = useFetcher();
   const navigate = useNavigate();
+  const goBack = useGoBack(); // 기록이 없으면 상위 화면으로 (결제 복귀 등 — lib/go-back.ts)
   const { alert } = useAlert();
   const hasHandledRef = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -166,7 +168,7 @@ export default function EditProfilePage() {
           message: "프로필이 수정되었습니다.",
           primaryButton: {
             label: "확인",
-            onClick: () => navigate(-1),
+            onClick: () => goBack(),
           },
         });
       } else {

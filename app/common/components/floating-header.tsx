@@ -1,4 +1,5 @@
 import { ChevronLeft } from "lucide-react";
+import { useGoBack } from "~/hooks/useGoBack";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { cn } from "~/lib/utils";
@@ -25,6 +26,7 @@ interface FloatingHeaderProps {
  */
 export default function FloatingHeader({ right, heroRatio }: FloatingHeaderProps) {
   const navigate = useNavigate();
+  const goBack = useGoBack(); // 기록이 없으면 상위 화면으로 (결제 복귀 등 — lib/go-back.ts)
   const [solid, setSolid] = useState(false);
 
   useEffect(() => {
@@ -52,7 +54,7 @@ export default function FloatingHeader({ right, heroRatio }: FloatingHeaderProps
         <button
           type="button"
           className={buttonClass}
-          onClick={() => navigate(-1)}
+          onClick={() => goBack()}
           aria-label="뒤로가기"
         >
           <ChevronLeft className="size-[22px]" strokeWidth={2} />

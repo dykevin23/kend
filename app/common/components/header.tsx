@@ -1,4 +1,5 @@
 import { ChevronLeft, Home, Search } from "lucide-react";
+import { useGoBack } from "~/hooks/useGoBack";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { cn } from "~/lib/utils";
@@ -15,6 +16,7 @@ export const headerIconButtonClass =
 
 export default function Header({ title, useRight = true }: HeaderProps) {
   const navigate = useNavigate();
+  const goBack = useGoBack(); // 기록이 없으면 상위 화면으로 (결제 복귀 등 — lib/go-back.ts)
   const { pathname } = useLocation();
   const naviMenus = ["/stores", "/children", "/likes", "/myPage"];
 
@@ -48,7 +50,7 @@ export default function Header({ title, useRight = true }: HeaderProps) {
       <button
         type="button"
         className={headerIconButtonClass}
-        onClick={() => navigate(-1)}
+        onClick={() => goBack()}
         aria-label="뒤로가기"
       >
         <ChevronLeft className="size-[22px]" strokeWidth={2} />

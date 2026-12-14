@@ -1,4 +1,5 @@
 import { track } from "~/lib/analytics";
+import { useGoBack } from "~/hooks/useGoBack";
 import { ChevronLeft, Search, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
@@ -32,6 +33,7 @@ const searchs = [
 export default function SearchPage() {
   const { q, results } = useLoaderData<typeof loader>();
   const navigate = useNavigate();
+  const goBack = useGoBack(); // 기록이 없으면 상위 화면으로 (결제 복귀 등 — lib/go-back.ts)
   const [searchParams] = useSearchParams();
   const [keyword, setKeyword] = useState(q);
 
@@ -53,7 +55,7 @@ export default function SearchPage() {
         <button
           type="button"
           className="flex size-9 shrink-0 items-center justify-center text-gray-900"
-          onClick={() => navigate(-1)}
+          onClick={() => goBack()}
           aria-label="뒤로가기"
         >
           <ChevronLeft className="size-[22px]" strokeWidth={2} />

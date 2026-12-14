@@ -12,7 +12,7 @@ import {
   useRouteLoaderData,
   type ShouldRevalidateFunction,
 } from "react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import type { Route } from "./+types/root";
 import "./app.css";
@@ -23,6 +23,7 @@ import { makeSSRClient } from "./supa-client";
 import { Toaster } from "sonner";
 import { AlertProvider } from "./hooks/useAlert";
 import { useAuthListener } from "./hooks/useAuthListener";
+import { useGoBack } from "~/hooks/useGoBack";
 import { getCartCount } from "./features/carts/queries";
 import { getUnreadNotificationCount } from "./features/notifications/queries";
 import { refreshPushToken, syncPushToken } from "./features/notifications/push";
@@ -220,6 +221,19 @@ export default function App() {
     // pathname이 바뀔 때만 (같은 화면의 재검증은 조회로 세지 않음)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname]);
+
+  // native(WebView)가 부르는 논리적 뒤로가기 — 결제·외부 URL로 돌아가는 뒤로가기를 막을 때,
+  // Android 하드웨어 백에서 호출. 반환값 false면 탭 맨 위라 native 기본 동작(앱 종료 등). app/lib/go-back.ts
+  const goBack = useGoBack();
+  const goBackRef = useRef(goBack);
+  goBackRef.current = goBack;
+  useEffect(() => {
+    const w = window as typeof window & { kendGoBack?: () => boolean };
+    w.kendGoBack = () => goBackRef.current();
+    return () => {
+      delete w.kendGoBack;
+    };
+  }, []);
 
   const showBottomNav =
     pathname === "/stores" ||
