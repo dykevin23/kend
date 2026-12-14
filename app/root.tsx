@@ -24,6 +24,8 @@ import { Toaster } from "sonner";
 import { AlertProvider } from "./hooks/useAlert";
 import { useAuthListener } from "./hooks/useAuthListener";
 import { useGoBack } from "~/hooks/useGoBack";
+import { hasInAppHistory, parentPathOf } from "~/lib/go-back";
+import { postNavState } from "~/lib/native-bridge";
 import { getCartCount } from "./features/carts/queries";
 import { getUnreadNotificationCount } from "./features/notifications/queries";
 import { refreshPushToken, syncPushToken } from "./features/notifications/push";
@@ -227,6 +229,15 @@ export default function App() {
   const goBack = useGoBack();
   const goBackRef = useRef(goBack);
   goBackRef.current = goBack;
+  // 화면이 바뀔 때마다 native에 "앱 안 기록이 있는지" 알림 → iOS 스와이프 켜기/끄기 판단
+  const location = useLocation();
+  useEffect(() => {
+    postNavState({
+      inAppHistory: hasInAppHistory(),
+      isTabRoot: parentPathOf(location.pathname) === null,
+      path: location.pathname,
+    });
+  }, [location.key]);
   useEffect(() => {
     const w = window as typeof window & { kendGoBack?: () => boolean };
     w.kendGoBack = () => goBackRef.current();

@@ -9,6 +9,11 @@
 // - REQUEST_PUSH_PERMISSION → { status, token?, platform }  미결정이면 OS 권한 팝업
 // - OPEN_APP_SETTINGS       → { ok: true }                  iOS 설정 앱의 KEND 화면 열기
 // 이 요청을 모르는 이전 빌드는 응답하지 않는다 → 타임아웃 = NATIVE_UNAVAILABLE
+//
+// 알림(응답 없음, 2026-12)
+// - NAV_STATE { inAppHistory, isTabRoot, path } — 화면이 바뀔 때마다. native가 iOS 스와이프 뒤로가기를
+//   켤지 정한다(inAppHistory=false면 바로 뒤가 결제창 등 다른 문서 → 스와이프 끄고 헤더 뒤로가기·kendGoBack).
+//   모르는 이전 빌드는 무시한다.
 
 type BridgeResponse = Record<string, unknown> & { requestId?: string; error?: string };
 
@@ -135,4 +140,16 @@ export async function requestPushPermissionFromNative(): Promise<PushState> {
 /** 설정 앱의 KEND 화면 열기 (iOS에서 한 번 거부하면 앱에서 다시 팝업을 띄울 수 없음) */
 export async function openAppSettingsFromNative(): Promise<void> {
   await requestNative("OPEN_APP_SETTINGS", 5000);
+}
+
+// ---------------------------------------------------------------- 화면 이동 알림
+
+/** 화면이 바뀔 때 native에 뒤로가기 상태를 알린다 (응답 없음, 웹이면 무동작) — app/lib/go-back.ts */
+export function postNavState(state: { inAppHistory: boolean; isTabRoot: boolean; path: string }) {
+  if (!isNativeApp()) return;
+  try {
+    window.ReactNativeWebView!.postMessage(JSON.stringify({ type: "NAV_STATE", ...state }));
+  } catch {
+    // 알림 실패는 무시 (native 기본 동작 유지)
+  }
 }
