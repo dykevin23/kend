@@ -295,6 +295,20 @@
       "when": 1797213820199,
       "tag": "0041_lazy_sphinx",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1797236539643,
+      "tag": "0042_first_sharon_ventura",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1797236543044,
+      "tag": "0043_goofy_mimic",
+      "breakpoints": true
     }
   ]
 }

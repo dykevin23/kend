@@ -1,0 +1,1 @@
+DROP TABLE "apple_auth_tokens" CASCADE;

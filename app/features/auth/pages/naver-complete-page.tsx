@@ -1,6 +1,6 @@
 import { redirect } from "react-router";
 import type { Route } from "./+types/naver-complete-page";
-import { clearNaverStateCookie, isValidNaverState } from "../naver-state";
+import { clearNaverStateCookie, isValidNaverState, naverRefreshCookie } from "../naver-state";
 
 export const loader = async ({ request }: Route.LoaderArgs) => {
   const url = new URL(request.url);
@@ -46,7 +46,13 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
     return redirect("/auth/login?error=naver_create_failed", { headers });
   }
 
-  return redirect(json.link, { headers });
+  // 탈퇴 시 네이버 연결 끊기에 쓸 refresh token — 회원 세션이 생기는 콜백에서 저장한다
+  const redirectHeaders = new Headers();
+  redirectHeaders.append("Set-Cookie", headers["Set-Cookie"]);
+  if (tokenData.refresh_token) {
+    redirectHeaders.append("Set-Cookie", naverRefreshCookie(request, tokenData.refresh_token));
+  }
+  return redirect(json.link, { headers: redirectHeaders });
 };
 
 // 프로필은 함수가 토큰으로 직접 조회·검증하므로 토큰만 넘긴다.

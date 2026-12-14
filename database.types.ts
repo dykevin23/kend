@@ -208,33 +208,6 @@ export type Database = {
           },
         ]
       }
-      apple_auth_tokens: {
-        Row: {
-          refresh_token: string
-          updated_at: string
-          user_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          refresh_token: string
-          updated_at?: string
-          user_id: string
-        }
-        Update: {
-          refresh_token?: string
-          updated_at?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "apple_auth_tokens_user_id_profiles_profile_id_fk"
-            columns: ["user_id"]
-            isOneToOne: true
-            referencedRelation: "profiles"
-            referencedColumns: ["profile_id"]
-          },
-        ]
-      }
       carts: {
         Row: {
           created_at: string
@@ -2157,6 +2130,36 @@ export type Database = {
           },
         ]
       }
+      social_auth_tokens: {
+        Row: {
+          provider: Database["public"]["Enums"]["social_auth_provider"]
+          refresh_token: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          provider: Database["public"]["Enums"]["social_auth_provider"]
+          refresh_token: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          provider?: Database["public"]["Enums"]["social_auth_provider"]
+          refresh_token?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "social_auth_tokens_user_id_profiles_profile_id_fk"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["profile_id"]
+          },
+        ]
+      }
       store_likes: {
         Row: {
           created_at: string
@@ -2800,6 +2803,7 @@ export type Database = {
       settlement_status: "pending" | "paid"
       shipping_fee_bearer: "SELLER" | "PLATFORM"
       shipping_fee_type: "FREE" | "PAID" | "COD" | "CONDITIONAL"
+      social_auth_provider: "apple" | "naver"
       target_age_type: "BABY" | "KIDS"
       target_gender_type: "GIRL" | "BOY" | "UNISEX"
     }
@@ -3048,6 +3052,7 @@ export const Constants = {
       settlement_status: ["pending", "paid"],
       shipping_fee_bearer: ["SELLER", "PLATFORM"],
       shipping_fee_type: ["FREE", "PAID", "COD", "CONDITIONAL"],
+      social_auth_provider: ["apple", "naver"],
       target_age_type: ["BABY", "KIDS"],
       target_gender_type: ["GIRL", "BOY", "UNISEX"],
     },

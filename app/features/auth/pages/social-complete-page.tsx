@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { redirect } from "react-router";
 import { makeSSRClient } from "~/supa-client";
-import { saveAppleRefreshToken } from "../apple-token.server";
+import { saveSocialRefreshToken } from "../social-tokens.server";
 import { trackAuthCompleted } from "~/lib/analytics.server";
 import type { Route } from "./+types/social-complete-page";
 
@@ -25,7 +25,7 @@ export const loader = async ({ params, request }: Route.LoaderArgs) => {
     // Apple: 탈퇴 시 토큰 철회(App Store 5.1.1)를 위해 refresh token 보관
     const appleRefreshToken = exchanged.session?.provider_refresh_token;
     if (data.provider === "apple" && appleRefreshToken && exchanged.user) {
-      await saveAppleRefreshToken(exchanged.user.id, appleRefreshToken);
+      await saveSocialRefreshToken(exchanged.user.id, "apple", appleRefreshToken);
     }
     trackAuthCompleted(request, exchanged.user, data.provider);
     return redirect("/stores", { headers });

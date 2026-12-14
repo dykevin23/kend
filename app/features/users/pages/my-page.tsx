@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { ChevronRight, User } from "lucide-react";
 import { Link, useLoaderData, useNavigate, useFetcher } from "react-router";
 import CompanyFooter from "~/common/components/company-footer";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import Content from "~/common/components/content";
 import { Button } from "~/common/components/ui/button";
 import { cn } from "~/lib/utils";
@@ -13,7 +13,7 @@ import { getUserReviewCount } from "~/features/reviews/queries";
 import { getUserProfile } from "../queries";
 import { useAlert } from "~/hooks/useAlert";
 import { unregisterPushToken } from "~/features/notifications/push";
-import { revokeAppleToken } from "~/features/auth/apple-token.server";
+import { revokeApple, unlinkKakao, unlinkNaver } from "~/features/auth/social-tokens.server";
 import type { Route } from "./+types/my-page";
 import { hasActiveOrders } from "~/features/orders/queries";
 
@@ -107,6 +107,20 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
   }
 };
 
+/** profiles 버킷의 회원 사진 — 프로필 `{userId}` + 자녀 `{userId}/…` (실패해도 탈퇴는 진행) */
+const removeUserPhotos = async (adminClient: SupabaseClient, userId: string) => {
+  try {
+    const bucket = adminClient.storage.from("profiles");
+    const { data: files, error } = await bucket.list(userId, { limit: 1000 });
+    if (error) throw error;
+    const paths = [userId, ...(files ?? []).map((file) => `${userId}/${file.name}`)];
+    const { error: removeError } = await bucket.remove(paths);
+    if (removeError) throw removeError;
+  } catch (e) {
+    console.error("[delete-account] photo cleanup failed:", e);
+  }
+};
+
 export const action = async ({ request }: Route.ActionArgs) => {
   const { client } = makeSSRClient(request);
   const {
@@ -128,10 +142,17 @@ export const action = async ({ request }: Route.ActionArgs) => {
         return { success: false, error: activeOrder };
       }
 
-      // Apple로 로그인한 계정이면 삭제 전에 Apple에 토큰 철회 (App Store 5.1.1).
+      // 소셜 연결 끊기 (Apple 5.1.1 · 카카오 · 네이버) — 각 서비스 "연결된 서비스"에서 KEND가 사라지도록.
       // 실패해도 탈퇴는 진행 — 결과는 서버 로그로 남긴다
-      const appleRevoke = await revokeAppleToken(user.id);
-      if (appleRevoke !== "no_token") console.info("[delete-account] apple revoke:", appleRevoke);
+      const [apple, kakao, naver] = await Promise.all([
+        revokeApple(user.id),
+        unlinkKakao(user),
+        unlinkNaver(user.id),
+      ]);
+      const unlinked = { apple, kakao, naver };
+      if (Object.values(unlinked).some((result) => result !== "not_linked")) {
+        console.info("[delete-account] social unlink:", unlinked);
+      }
 
       // service_role 클라이언트로 사용자 삭제 — 회원 정보·장바구니·주소·자녀 등은 함께 삭제,
       // 주문·결제·배송·문의·리뷰는 남기고 회원 연결만 끊김(user_id NULL, 거래기록 법정 보관)
@@ -139,6 +160,10 @@ export const action = async ({ request }: Route.ActionArgs) => {
         process.env.SUPABASE_URL!,
         process.env.SUPABASE_SECRET_KEY!
       );
+      // 프로필·자녀 사진 파일 삭제 (처리방침 제7조 ② — DB가 지워져도 Storage 파일은 따로 지워야 남지 않음)
+      // 리뷰 사진은 리뷰와 함께 '탈퇴한 회원'으로 남으므로 지우지 않는다
+      await removeUserPhotos(adminClient, user.id);
+
       const { error } = await adminClient.auth.admin.deleteUser(user.id);
       if (error) throw error;
 
@@ -175,9 +200,11 @@ export default function MyPage() {
     confirm({
       title: "회원 탈퇴",
       message:
-        "탈퇴하면 회원 정보와 자녀·주소·장바구니 등은 삭제되며 복구할 수 없어요.\n\n" +
+        "탈퇴하면 회원 정보, 자녀·성장 기록, 주소, 장바구니, 프로필·자녀 사진이 삭제되며 복구할 수 없어요. " +
+        "다시 가입해도 이전 주문 내역과 자녀 정보는 새 계정으로 옮겨지지 않아요.\n\n" +
         "주문·결제 기록은 전자상거래법에 따라 5년간 보관되고, 작성한 리뷰는 '탈퇴한 회원'으로 남아요. " +
-        "리뷰를 지우려면 탈퇴 전에 직접 삭제해 주세요.",
+        "리뷰를 지우려면 탈퇴 전에 직접 삭제해 주세요.\n\n" +
+        "카카오·네이버·Apple로 가입했다면 해당 계정과의 연결도 해제돼요.",
       primaryButton: {
         label: "탈퇴하기",
         onClick: () => {
