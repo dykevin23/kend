@@ -22,11 +22,11 @@ export default function ProductPolicySection() {
         <div className="flex flex-col gap-1 text-sm text-muted leading-5">
           <div className="flex gap-2">
             <span className="w-16 shrink-0 font-medium text-gray-900">신청방법</span>
-            <span>주문상세 화면에서 반품 신청</span>
+            <span>주문상세 화면에서 반품 신청 (구매확정 후 하자·오배송은 문의하기로 접수)</span>
           </div>
           <div className="flex gap-2">
             <span className="w-16 shrink-0 font-medium text-gray-900">신청기한</span>
-            <span>단순변심 7일 / 하자·오배송·파손·분실 30일 (배송완료일 기준)</span>
+            <span>단순변심 7일 / 하자·오배송·파손·분실 3개월 (배송완료일 기준)</span>
           </div>
           <div className="flex gap-2">
             <span className="w-16 shrink-0 font-medium text-gray-900">배송비</span>

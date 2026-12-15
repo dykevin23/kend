@@ -5,13 +5,19 @@ import { groupOrderItemsBySeller } from "./types";
 import type { UserAddress } from "~/features/users/queries";
 import { isSkuOrderable } from "~/features/products/status";
 
-/** 반품 사유별 신청 기한(일). 기산점은 배송완료일. 법정 최소 기간을 코드 상수로 고정한다. */
-const RETURN_WINDOW_DAYS: Record<ReturnReasonType, number> = {
-  CHANGE_OF_MIND: 7,
-  DEFECT: 30,
-  WRONG_ITEM: 30,
-  DAMAGED: 30,
-  LOST: 30,
+/**
+ * 반품 사유별 신청 기한. 기산점은 배송완료일. 법정 최소 기간을 코드 상수로 고정한다.
+ * - 단순변심: 7일 (전자상거래법 제17조 ①)
+ * - 하자·오배송·파손·분실: 3개월 (같은 법 제17조 ③ — "안 날부터 30일"은 문의로 판단)
+ * 배송완료 7일 뒤 자동 구매확정이라 앱 안 반품 신청은 사실상 구매확정 전까지이고,
+ * 구매확정 후 하자 등은 문의하기로 접수해 수동 처리한다 (환불정책 v1 제1조 ②)
+ */
+const RETURN_WINDOW: Record<ReturnReasonType, { days?: number; months?: number; label: string }> = {
+  CHANGE_OF_MIND: { days: 7, label: "7일" },
+  DEFECT: { months: 3, label: "3개월" },
+  WRONG_ITEM: { months: 3, label: "3개월" },
+  DAMAGED: { months: 3, label: "3개월" },
+  LOST: { months: 3, label: "3개월" },
 };
 
 type Client = SupabaseClient<Database>;
@@ -380,7 +386,7 @@ export const confirmPurchase = async (
 /**
  * 반품 신청 (구매자, delivery_item 단위)
  *
- * 배송완료 후 ~ 구매확정 전, 반품기간(사유별 7일/30일) 이내에만 신청 가능.
+ * 배송완료 후 ~ 구매확정 전, 반품기간(단순변심 7일 / 하자 등 3개월) 이내에만 신청 가능.
  * 신청은 상태 전이만 한다 — 실제 환불/재고복원은 판매자 승인(kend-seller,
  * status를 returned로 변경) 이후 kend의 환불 크론(processApprovedReturns)이 처리한다.
  */
@@ -434,11 +440,12 @@ export const requestReturn = async (
   if (!deliveredAt) {
     throw new Error("배송완료 정보를 확인할 수 없습니다.");
   }
-  const windowDays = RETURN_WINDOW_DAYS[reason];
+  const window = RETURN_WINDOW[reason];
   const deadline = new Date(deliveredAt);
-  deadline.setDate(deadline.getDate() + windowDays);
+  if (window.days) deadline.setDate(deadline.getDate() + window.days);
+  if (window.months) deadline.setMonth(deadline.getMonth() + window.months);
   if (new Date() > deadline) {
-    throw new Error(`반품 신청 기한(배송완료 후 ${windowDays}일)이 지났습니다.`);
+    throw new Error(`반품 신청 기한(배송완료 후 ${window.label})이 지났습니다.`);
   }
 
   const { error: updateError } = await client
