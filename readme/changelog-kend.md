@@ -7,6 +7,48 @@ KEND 웹앱(React Router SSR + WebView)의 주요 변경사항을 날짜별로 �
 
 ---
 
+## 2026-12-15
+
+### [KEND] 약관·처리방침 DB 버전 관리 + 동의 기록 + 마케팅 수신 동의 (데이터 보호 묶음 B) — 운영 적용
+
+- **DB(마이그레이션 0041)**: `legal_documents`(종류 이용약관·처리방침·환불정책·마케팅, 버전·시행일·공개일·개정 요약, 종류+버전 유일), `user_consents`(쌓기만 — 본인 이름 등록만, 수정·삭제 없음, 출처 signup/reconsent/settings), 알림 종류 `marketing`, `notification_settings.marketing_updated_at`
+- **RLS**: 공개된 문서는 비로그인도 조회(비로그인 정책은 `is_admin()` 없이 분리), 작성·수정은 관리자, 공개 후 수정·삭제 불가
+- **동의 확인 관문**: root loader가 `get_missing_consents()`로 지금 시행 중인 이용약관·처리방침(+만 14세) 미동의를 찾아 `/auth/consent?next=`로 보냄(공개 화면·결제·API 제외). 처음엔 필수 3 + 마케팅(선택), **약관 개정 후 로그인 시 바뀐 문서만 재동의**(개정 요약 표시), 동의 안 하면 로그아웃(끝까지 거부 시 탈퇴 — 이용약관 제4조)
+- **마케팅 수신(정보통신망법 50조)**: 알림 설정에 혜택·이벤트 토글(변경 시 결과·날짜 안내, 최근 변경일), 동의 기록과 `notification_settings.marketing` 함께 저장. 발송은 `admin_send_marketing()`(관리자만) → `enqueue_notification`이 미동의자 제외·21~08시 금지·"(광고)" 접두·수신 거부 방법 덧붙임
+- **약관 화면 DB 전환**: `/terms`·`/privacy`·`/refund-policy`·`/marketing`(+마이페이지) 한 화면으로, 버전 기록·이전 버전 보기(`?version=`). 고정 본문 컴포넌트·화면 6개 삭제
+- **v1 문서 4종**(`app/sql/seed/legal-v1/`): 지금까지 개발한 기능을 법에 맞게 반영 — 회사명, 개정 시 로그인 재동의, 만 14세, 리뷰 수정·신고·차단(제13조의2), 마케팅 규칙, 결제(토스·15분 만료·서버 금액 확인), 자동취소 3일·환불, 자동 구매확정 7일·구매확정 후 하자, 처리방침(실제 수집 항목·판매자 제공·위탁(Supabase 서울·Vercel·Toss·Expo·PostHog·카카오·스윗트래커)·국외 이전·보관 기간·자녀 정보), 환불정책(하자 3개월/안 날 30일)
+- seller: 약관 관리 화면(작성 중 버전 복사·수정·공개, 시행일 기본 +7일·법정 공지 경고) — seller 세션 작업
+- 검증: dev 마케팅 발송 시뮬레이션(동의자만·판매자 거절) → Kend Dev 첫 동의 → seller에서 이용약관 v2 공개 → 이용약관만 재동의 기록 → 마케팅 끄기·켜기 기록 → 버전 기록 화면 ✅ → 운영 0041·RLS·함수·v1 4종(dev와 md5 동일) → 운영 권한 확인(비로그인 문서 4 / 회원 미동의 TERMS·PRIVACY·AGE_14) → master `da317f4` ✅
+- 남은 것: 대표 v1 최종 확인(운영 전환 전 — 동의자 없으면 v1 직접 수정 가능)
+
+### [KEND] 탈퇴 정리 — 카카오·네이버 연결 끊기, 프로필·자녀 사진 파일 삭제, 안내 문구 — 운영 적용
+
+- 마이그레이션 0042·0043: `apple_auth_tokens` → **`social_auth_tokens(user_id, provider apple/naver)`** 일반화(기존 Apple 토큰 이전 후 삭제, 운영 0건). RLS 켜고 정책 없음 — 서버만 접근(회원 조회·등록 거절 확인)
+- `social-tokens.server.ts`(apple-token.server 대체): Apple 철회 / **네이버** — 로그인 때 refresh token 저장(complete → callback 10분 httpOnly 쿠키로 넘겨 회원 id로 저장), 탈퇴 때 새 access token 받아 토큰 삭제 / **카카오** — Admin 키(`KAKAO_ADMIN_KEY`, Vercel Production·Preview(development) Sensitive)로 회원번호 연결 끊기. 실패해도 탈퇴는 진행, 결과 로그
+- 탈퇴 시 `profiles` 버킷의 프로필(`{회원}`)·자녀(`{회원}/…`) 사진 삭제 — 리뷰 사진은 리뷰와 함께 남김(처리방침 제7조 ②)
+- 탈퇴 확인 문구: 삭제 항목에 사진, 재가입해도 이전 주문·자녀 정보 복구 안 됨, 소셜 계정 연결 해제 안내. 처리방침 v1 연결 해제용 토큰 수집 항목에 네이버 추가
+- 검증: Kend Dev 카카오 가입·탈퇴(`kakao: unlinked`, 카카오 해제 목록 확인) / 네이버 로그인(토큰 저장) → 프로필·자녀 사진 업로드 → 탈퇴(`naver: unlinked`, 네이버 연결된 서비스에서 사라짐, 사진 2개·토큰·계정 삭제) ✅ → 운영 0042·0043, 운영 Storage 남은 탈퇴 회원 사진 없음 ✅
+
+### [KEND] 하자·오배송·파손·분실 반품 기한 30일 → 3개월 — 운영 적용
+
+- 전자상거래법 제17조 ③ — `RETURN_WINDOW`(단순변심 7일 / 하자 등 3개월, 배송완료일 기준), 상품 상세 반품 안내 문구(3개월, 구매확정 후 하자·오배송은 문의하기)
+- 자동 구매확정(7일) 때문에 앱 안 반품 신청은 사실상 구매확정 전까지 — 구매확정 후 하자는 문의 접수 → 수동 처리(판매자 확인·회수 → 관리자 Toss 부분취소 → 다음 정산 차감) 절차 문서 [ops-post-confirm-defect-return](./core/ops-post-confirm-defect-return.md). 앱 안 신청·자동 환불·정산 조정은 출시 후
+- 검증: 기한 계산 5건(단순변심 6일 가능/8일 불가, 하자 40·89일 가능/95일 불가) + Kend Dev 상품 상세 문구 확인 ✅
+
+---
+
+## 2026-12-14
+
+### [KEND] 결제 복귀 흐름 — 주문 완료 화면 + 논리적 뒤로가기 (native 스와이프 연동) — 운영 적용
+
+- 배경: 결제(외부 페이지)에서 돌아온 뒤 iOS 스와이프 뒤로가기를 하면 화면이 바뀌는 듯하다 제자리에 머무는 문제 — 앱 안 기록이 없는데 WebView 뒤로가기가 켜져 있었음
+- 논리적 뒤로가기(`app/lib/go-back.ts`, `useGoBack`): 앱 안 기록(`history.state.idx > 0`)이 있으면 뒤로, 없으면 상위 화면으로 replace(`parentPathOf`, 탭 루트 기준). 헤더·검색·프로필 수정 등 뒤로 버튼 공용화, native용 `window.kendGoBack(): boolean`
+- 화면 이동마다 native에 `NAV_STATE {inAppHistory, isTabRoot, path}` — native가 iOS 스와이프를 앱 안 기록이 있을 때만 켬(native 작업, Android 외부 페이지·탭 루트 종료 2건은 합의된 예외)
+- 결제 성공 → **주문 완료 화면** `/orders/complete/:orderNumber`([홈으로]·[주문 상세 보기], replace라 기록에 안 남음, 결제 완료 주문만 — 취소·환불 건은 주문 상세로), 주문/배송의 결제 배너 제거
+- 검증: Kend Dev 결제 복귀 스와이프·알림 진입 후 뒤로·주문 완료 버튼 ✅ → master 운영 배포 (native는 다음 운영 빌드)
+
+---
+
 ## 2026-12-11
 
 ### [KEND] 리뷰 신고·사용자 차단 (Apple 1.2 사용자 콘텐츠) — 운영 적용
