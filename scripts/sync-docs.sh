@@ -4,7 +4,7 @@
 #
 # 공유 (sync 대상)
 #   - kend-milestones.md, kend-roadmap-to-launch.md   ← canonical: kend
-#   - core/ 공통 문서 8종                              ← canonical: kend
+#   - core/ 공통 문서 9종                              ← canonical: kend
 #   - changelog-{kend,native,seller}.md                ← canonical: 각 이름의 프로젝트
 #
 # 로컬 (sync 안 함)
@@ -72,7 +72,7 @@ sync_from_kend "kend-roadmap-to-launch.md"
 echo "[2/3] core 공통 문서 (canonical: kend)"
 for f in application-architecture.md auth-model.md claudeReadme.md database.md \
          growth-chart-guide.md order_delivery_design_draft_for_claude_code.md \
-         readme-structure-guide.md toss-payments.md; do
+         readme-structure-guide.md toss-payments.md ops-post-confirm-defect-return.md; do
   sync_from_kend "core/$f"
 done
 
