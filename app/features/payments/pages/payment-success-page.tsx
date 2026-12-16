@@ -11,6 +11,7 @@ import {
   recordPaymentAttempt,
 } from "~/features/payments/mutations.server";
 import { failOrderGroup, PAYMENT_WAITING_STATUSES } from "~/features/orders/mutations.server";
+import { raiseOpsAlert } from "~/features/ops/alerts.server";
 import type { Json } from "database.types";
 
 /**
@@ -150,8 +151,15 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
       errorMessage: voidResult.success ? reason : `${reason} / 취소 실패: ${voidResult.error}`,
     });
     if (!voidResult.success) {
-      // 돈이 빠졌는데 취소도 못 함 → 관리자가 Toss 콘솔에서 직접 취소해야 함 (#9 알림 연결 예정)
+      // 돈이 빠졌는데 취소도 못 함 → 관리자가 Toss 콘솔에서 직접 취소해야 함 (#9 운영 알림)
       console.error("[payment-success] VOID FAILED — 수동 취소 필요:", orderId, voidResult.code);
+      await raiseOpsAlert({
+        kind: "void_failed",
+        targetId: orderGroup.id,
+        orderNumber: orderId,
+        title: "결제 자동 취소 실패 — Toss에서 직접 취소 필요",
+        detail: `${amount.toLocaleString()}원 승인됨, 주문은 취소. 원인: ${reason} / 취소 실패: ${voidResult.code ?? ""} ${voidResult.error ?? ""}. Toss 상점관리자 > 결제 내역에서 주문번호로 찾아 전액 취소`,
+      });
     }
     await failOrderGroup(db, orderGroup.id);
     trackServer(request, user.id, "payment_failed", { reason: voidResult.success ? "voided" : "void_failed" });

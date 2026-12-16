@@ -196,7 +196,7 @@ BEGIN
     'product_returns','product_stock_keepings','product_views','products','profiles',
     'review_images','review_reports','reviews','seller_banners','seller_hashtags','settlement_items','store_likes',
     'sub_categories','system_options','user_addresses','user_blocks','legal_documents','user_consents',
-    'payment_attempts'
+    'payment_attempts','ops_alerts'
   ] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
   END LOOP;
@@ -457,6 +457,11 @@ CREATE POLICY user_consents_select ON public.user_consents FOR SELECT TO authent
 -- 결제 시도 기록 (#11): 쓰기는 서버(secret 키)만, 조회는 관리자만 (회원·판매자 정책 없음)
 DROP POLICY IF EXISTS payment_attempts_admin_select ON public.payment_attempts;
 CREATE POLICY payment_attempts_admin_select ON public.payment_attempts FOR SELECT TO authenticated
+  USING (is_admin());
+
+-- 운영 알림 (#9): 쓰기·해결은 함수로만(raise_ops_alert / admin_resolve_ops_alert), 조회는 관리자만
+DROP POLICY IF EXISTS ops_alerts_admin_select ON public.ops_alerts;
+CREATE POLICY ops_alerts_admin_select ON public.ops_alerts FOR SELECT TO authenticated
   USING (is_admin());
 
 DROP POLICY IF EXISTS inquiries_select ON public.inquiries;

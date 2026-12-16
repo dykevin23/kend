@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { raiseOpsAlert, resolveOpsAlert } from "~/features/ops/alerts.server";
 import type { Database } from "~/supa-client";
 import type { Json } from "database.types";
 import { cancelPayment } from "~/features/payments/mutations.server";
@@ -220,6 +221,7 @@ export const processApprovedReturns = async () => {
         sku_id,
         orders!inner (
           order_group_id,
+          order_number,
           order_groups!inner ( id, status, payment_key )
         )
       )
@@ -237,8 +239,19 @@ export const processApprovedReturns = async () => {
     const orderItem = item.order_items;
     const orderGroup = orderItem.orders.order_groups;
 
+    // 실패는 운영 알림으로 (같은 건은 한 번만, 다음 실행 때 재시도 — 성공하면 자동 해결) #9
+    const alertReturnFailure = (detail: string) =>
+      raiseOpsAlert({
+        kind: "return_refund_failed",
+        targetId: item.id,
+        orderNumber: orderItem.orders.order_number,
+        title: "반품 환불 실패",
+        detail,
+      });
+
     if (!orderGroup.payment_key) {
       console.error(`반품 환불 실패 — payment_key 없음 (delivery_item ${item.id})`);
+      await alertReturnFailure("결제 정보(payment_key) 없음 — 자동 재시도로 해결되지 않음, Toss에서 직접 환불 필요");
       failed++;
       continue;
     }
@@ -254,6 +267,7 @@ export const processApprovedReturns = async () => {
 
     if (!result.success) {
       console.error(`반품 환불 실패 (delivery_item ${item.id}): ${result.error}`);
+      await alertReturnFailure(`Toss 부분 취소 실패 (${cancelAmount.toLocaleString()}원): ${result.code ?? ""} ${result.error ?? ""}`.trim());
       failed++;
       continue;
     }
@@ -270,6 +284,7 @@ export const processApprovedReturns = async () => {
     if (claimError) {
       // Toss 환불은 됐는데 기록 실패 — 다음 실행에서 같은 idempotencyKey로 재시도되어 기록된다
       console.error(`반품 환불 기록 실패 (delivery_item ${item.id}): ${claimError.message}`);
+      await alertReturnFailure(`Toss 환불은 됐지만 기록 실패 — 다음 실행 때 같은 멱등키로 다시 기록: ${claimError.message}`);
       failed++;
       continue;
     }
@@ -277,6 +292,7 @@ export const processApprovedReturns = async () => {
       // 다른 실행이 먼저 처리함 — 재고·상태는 그쪽에서 처리
       continue;
     }
+    await resolveOpsAlert("return_refund_failed", item.id);
 
     if (orderItem.sku_id) {
       await adminClient.rpc("increment_stock", {
@@ -359,6 +375,14 @@ export const processCancelledOrderRefunds = async () => {
     const recordError = async (message: string) => {
       console.error(`취소 환불 실패 (order ${order.order_number}): ${message}`);
       await adminClient.from("orders").update({ refund_error: message }).eq("id", order.id);
+      // 운영 알림 (같은 건은 한 번만, 다음 실행 때 재시도 — 성공하면 자동 해결) #9
+      await raiseOpsAlert({
+        kind: "refund_failed",
+        targetId: order.id,
+        orderNumber: order.order_number,
+        title: order.cancelled_by === "SYSTEM" ? "자동 취소 환불 실패" : "판매자 취소 환불 실패",
+        detail: `${order.total_amount.toLocaleString()}원 — ${message}`,
+      });
       failed++;
     };
 
@@ -374,6 +398,7 @@ export const processCancelledOrderRefunds = async () => {
         .update({ refunded_at: new Date().toISOString(), refund_error: null })
         .eq("id", order.id)
         .is("refunded_at", null);
+      await resolveOpsAlert("refund_failed", order.id);
       processed++;
       continue;
     }
@@ -421,10 +446,18 @@ export const processCancelledOrderRefunds = async () => {
     if (claimError) {
       // Toss 환불은 됐는데 기록 실패 — 다음 실행에서 같은 idempotencyKey로 재시도되어 기록된다
       console.error(`취소 환불 기록 실패 (order ${order.order_number}): ${claimError.message}`);
+      await raiseOpsAlert({
+        kind: "refund_failed",
+        targetId: order.id,
+        orderNumber: order.order_number,
+        title: "취소 환불 기록 실패",
+        detail: `Toss 환불은 됐지만 기록 실패 — 다음 실행 때 같은 멱등키로 다시 기록: ${claimError.message}`,
+      });
       failed++;
       continue;
     }
     if (!claimed || claimed.length === 0) continue; // 다른 실행이 먼저 처리함
+    await resolveOpsAlert("refund_failed", order.id);
 
     // 결제 상세 갱신 — 다음 부분 취소의 잔액 판단에 쓰인다
     const paymentData = result.data as Record<string, unknown> | undefined;
