@@ -7,6 +7,82 @@ KEND-NATIVE React Native WebView 앱의 주요 변경사항을 날짜별로 기�
 
 ---
 
+## 2026-12-16
+
+### [KEND-NATIVE] 앱 외부 링크 갇힘 방지 — 결제·로그인 외 외부 사이트는 인앱 브라우저로 (출시 체크리스트 P0 #3)
+
+- **문제**: kend 화면에서 외부 사이트(사업자정보 확인 등) 링크를 누르면 WebView 안에서 열려, kend로 돌아올 UI가 없어 갇힘 (Apple 심사 리스크)
+- **수정** (`app/index.tsx`): kend 화면에서 외부 도메인으로 최상위 이동 시, 결제·로그인 도메인(`IN_APP_EXTERNAL_HOSTS`: Toss `toss.im`·`tosspayments.com`, `supabase.co`, 구글·카카오·네이버·Apple 로그인)이 아니면 `expo-web-browser`(SFSafariViewController)로 열고 WebView는 kend에 머묾. 닫으면 kend로 복귀
+  - 결제창 진입 후 카드사 인증처럼 현재 화면이 이미 외부인 경우, iframe, 뒤로가기 이동은 대상 아님 (카드사 도메인은 목록 관리 불가)
+  - `expo-web-browser`는 기존 의존성이라 새 네이티브 모듈 추가 없음
+- **테스트 (iOS Kend Dev 빌드 `6bcbe0f`)** ✅ 사업자정보 확인 링크 인앱 브라우저·닫으면 복귀 / 카카오·네이버·구글·Apple 로그인 앱 내 정상 / 결제·카드사 인증·KB Pay 열림 정상 / 그 밖의 외부 링크 인앱 브라우저
+- 새 결제·로그인 도메인이 생기면 `IN_APP_EXTERNAL_HOSTS`에 추가 필요
+- **운영 빌드는 kend 요청에 따라 Sentry 연동까지 끝낸 뒤 한 번에**(kend 체크리스트 #28) — 그때까지 Dev 빌드에서만 확인
+
+---
+
+## 2026-12-14
+
+### [KEND-NATIVE] 카드앱이 열리지 않던 문제 수정 — WebView originWhitelist
+
+- **증상**: Dev 앱 결제에서 KB Pay 결제를 눌러도 무반응 (2026-10-28 카드앱 스킴 핸드오프 수정이 실제로는 한 번도 동작하지 않고 있었음)
+- **원인**: `originWhitelist={["https://*"]}` — 화이트리스트에 안 맞는 URL(카드앱 스킴 `kb-acp://` 등, App Store `itms-apps://`)은 react-native-webview가 우리 `onShouldStartLoadWithRequest`를 건너뛰고 직접 `canOpenURL` → `openURL`로 처리함. `canOpenURL`은 `LSApplicationQueriesSchemes`에 없는 스킴이나 설치 안 된 앱에 false → 조용히 끝남
+- **수정** (`app/index.tsx`): `originWhitelist={["*"]}`로 모든 URL을 핸들러로 보내고, 비 http(s) 스킴은 `Linking.openURL`로 넘김. `about:`·`data:`·`blob:`·`javascript:`는 WebView가 그대로 처리
+- **테스트 (iOS Kend Dev)** ✅ KB Pay 앱 열림(오프로드 상태였던 앱을 다시 받은 뒤 확인), 미설치 시 결제 페이지 하단 앱 설치 링크 → App Store 이동, KB스타뱅킹 "앱을 여시겠습니까?" 후 열림
+
+### [KEND-NATIVE] 결제 복귀 후 뒤로가기 갇힘 수정 — kend NAV_STATE / kendGoBack 연동
+
+- **증상**: 결제창에서 취소 후 돌아온 화면에서 iOS 스와이프가 "넘어가는 듯하다 제자리" — 바로 뒤 기록이 끝난 결제창이라 native가 backforward를 취소하던 것. 헤더 뒤로가기도 같은 이유로 막혀 갇힘
+- kend와 역할 분담 (kend 커밋 `036b19c`·`d604148`, 계약: kend `app/lib/go-back.ts`):
+  - kend → native `NAV_STATE` (`inAppHistory`·`isTabRoot`·`path`, 화면 이동마다)
+  - native → kend `window.kendGoBack()` (앱 안 기록이 있으면 한 칸 뒤로, 없으면 상위 화면으로)
+- **수정** (`app/index.tsx`):
+  - iOS 스와이프: 앱 안 기록이 있고 입력 폼 구간이 아닐 때만 허용. 외부 도메인·결제 콜백 URL은 항상 차단, 새 문서 로드 중(NAV_STATE 수신 전)도 차단
+  - backforward로 결제·외부 URL 진입을 취소할 때 `kendGoBack()` 호출 → 제자리 대신 상위 화면
+  - Android 하드웨어 백: kend 화면이면 `kendGoBack`(폼 구간은 확인 Alert 후), 탭 맨 위는 앱 안 기록이 있을 때만 WebView back·아니면 기본 동작(앱 종료), 외부 화면은 기존대로 무시
+  - NAV_STATE를 못 받는 이전 웹 버전은 기존 로직으로 fallback (kend 결제 콜백 URL 진입도 결제 복귀로 감지하도록 보강)
+- 설계 문서 `active/native-swipe-blacklist.md` 현행화
+- **테스트 (iOS Kend Dev, kend dev 서버)**:
+  - ✅ 상품상세 → 결제창 취소 → 상품상세: 스와이프 꺼짐, 헤더 뒤로 → 홈 / 결제 없이 상품상세: 이전 상품목록으로
+  - ✅ 장바구니 → 결제창 취소 → 장바구니: 스와이프 꺼짐, 헤더 뒤로 → 홈
+  - ✅ 결제 완료 → 주문내역, 스와이프로 Toss 안 감
+  - ✅ 입력 폼(로그인·자녀 입력) 스와이프 차단, 구글/네이버 로그인 정상
+  - ⏸️ 결제 실패 복귀 — 테스트 모드에서 실패 케이스를 만들 수 없어 미확인
+  - ⚠️ 장바구니 취소 시 "결제가 취소되었습니다" 배너 미표시 — Safari에서도 동일해 **kend 이슈로 전달** (Toss가 failUrl 대신 history back으로 돌아오면 `/payments/fail`의 실패 처리·재고 복원도 건너뛸 수 있음)
+- Android 출시 전 확인: 외부 화면 하드웨어 백 무시 유지로 카카오·네이버·구글 로그인 화면에 닫기 UI가 없으면 갇히는지
+
+### [KEND-NATIVE] 개발 앱(Kend Dev) iOS 빌드 — 위 두 수정 반영
+
+- EAS `preview` 프로필 iOS 빌드 (`3addda9`, 빌드 번호 28 — preview는 autoIncrement 없음). **운영 앱에는 아직 미반영** (운영 TestFlight는 빌드 28, `1815704`)
+
+### [KEND-NATIVE] 스플래시 리뉴얼 실기기 확인
+
+- buildNumber 24에서 바꾼 스플래시·첫 로딩 인터랙션(오렌지 점 3개) 정상 표시 확인 ✅
+
+---
+
+## 2026-12-11
+
+### [KEND-NATIVE] 백그라운드 흰 화면 수정 — 개발 앱 실기기 확인 완료 처리
+
+- 개발 앱(2026-12-10 `preview` 빌드)을 실기기에서 사용하는 동안 장시간 백그라운드 후 복귀 시 흰 화면 **미발생 확인** ✅
+- 단, WebView 프로세스를 강제로 종료하는 재현 테스트(시뮬레이터 `pkill -f com.apple.WebKit.WebContent`)는 하지 않음 — 실사용 관찰 기준으로 완료 처리
+- Android(`onRenderProcessGone`) 쪽은 Android 재빌드 전이라 미확인
+
+---
+
+## 2026-12-10
+
+### [KEND-NATIVE] 개발 앱(Kend Dev) iOS 빌드 — 백그라운드 흰 화면 수정 반영
+
+- 직전 개발 앱 빌드(2026-11-24, `afb738a`)에는 푸시 알림만 있고 백그라운드 흰 화면 수정(`1815704`)이 빠져 있었음 → 운영 빌드 28과 같은 코드로 맞추기 위해 재빌드
+- EAS `preview` 프로필(internal 배포, 번들 ID `com.kend.app.dev`, kend 개발 서버) iOS 빌드 완료 — 빌드 번호 28 (`preview`는 autoIncrement가 없어 `app.json` 값을 그대로 사용, 운영 빌드 28과는 별개 빌드)
+- 기존 애드혹 프로비저닝 프로파일 재사용(등록 기기 변경 없음)
+- **실기기 설치·장시간 백그라운드 재현 테스트 결과는 아직 미기재**
+- 같은 날 kend에서 공유 문서(changelog·milestones·roadmap) sync 반영
+
+---
+
 ## 2026-11-25
 
 ### [KEND-NATIVE] 장시간 백그라운드 후 복귀 시 흰 화면 수정
