@@ -4,6 +4,7 @@ import type { Route } from "./+types/payment-fail-page";
 import { makeSSRClient } from "~/supa-client";
 import { makeAdminClient } from "~/lib/supa-admin.server";
 import { failOrderGroup } from "~/features/orders/mutations.server";
+import { recordPaymentAttempt } from "~/features/payments/mutations.server";
 
 /**
  * 결제 실패 콜백 페이지 (TossPayments → 리다이렉트)
@@ -56,7 +57,17 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
         .maybeSingle();
 
       if (orderGroup) {
+        // 결제 대기 묶음만 실패 처리 (이미 결제 완료면 그대로 — failOrderGroup이 막음)
         await failOrderGroup(db, orderGroup.id);
+        // 결제창 실패·이탈 기록 (#11) — 사용자 취소인지는 error_code로 구분
+        await recordPaymentAttempt({
+          orderGroupId: orderGroup.id,
+          orderNumber: orderId,
+          stage: "fail_callback",
+          result: "failed",
+          errorCode: code ?? "UNKNOWN",
+          errorMessage: message,
+        });
       }
     }
   }

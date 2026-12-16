@@ -292,6 +292,34 @@ export const payments = pgTable("payments", {
 });
 
 /**
+ * 결제 시도 기록 (2026-12 #11) — 성공·실패·취소(void)를 모두 쌓는다. CS 대응·실패율 분석·수동 처리 대상 찾기용
+ * - payments는 승인 성공 건의 상세, 이 테이블은 그 과정의 모든 시도
+ * - stage: confirm 승인 요청 / status_check 애매한 실패 뒤 Toss 상태 재조회 / void 승인 후 주문 처리 실패로 전액 취소 / fail_callback 결제창 실패·이탈
+ * - result=failed + stage=void 는 돈이 빠졌는데 취소도 못 한 건 → 관리자가 Toss 콘솔에서 직접 취소해야 함 (#9 알림 연결 예정)
+ * - 서버(secret 키)만 쓴다. RLS: 관리자만 조회
+ */
+export const paymentAttemptStage = pgEnum("payment_attempt_stage", [
+  "confirm",
+  "status_check",
+  "void",
+  "fail_callback",
+]);
+export const paymentAttemptResult = pgEnum("payment_attempt_result", ["success", "failed"]);
+
+export const paymentAttempts = pgTable("payment_attempts", {
+  id: uuid().primaryKey().defaultRandom(),
+  order_group_id: uuid().references(() => orderGroups.id, { onDelete: "set null" }),
+  order_number: text().notNull(),
+  payment_key: text(),
+  amount: integer(),
+  stage: paymentAttemptStage().notNull(),
+  result: paymentAttemptResult().notNull(),
+  error_code: text(),
+  error_message: text(),
+  created_at: timestamp({ withTimezone: true }).notNull().defaultNow(),
+}).enableRLS();
+
+/**
  * 주문(orders) 테이블 - 판매자별 주문 단위
  *
  * 판매자 기준 주문 단위, order_group 하위

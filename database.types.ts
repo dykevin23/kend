@@ -1134,6 +1134,54 @@ export type Database = {
           },
         ]
       }
+      payment_attempts: {
+        Row: {
+          amount: number | null
+          created_at: string
+          error_code: string | null
+          error_message: string | null
+          id: string
+          order_group_id: string | null
+          order_number: string
+          payment_key: string | null
+          result: Database["public"]["Enums"]["payment_attempt_result"]
+          stage: Database["public"]["Enums"]["payment_attempt_stage"]
+        }
+        ComputedFields: never
+        Insert: {
+          amount?: number | null
+          created_at?: string
+          error_code?: string | null
+          error_message?: string | null
+          id?: string
+          order_group_id?: string | null
+          order_number: string
+          payment_key?: string | null
+          result: Database["public"]["Enums"]["payment_attempt_result"]
+          stage: Database["public"]["Enums"]["payment_attempt_stage"]
+        }
+        Update: {
+          amount?: number | null
+          created_at?: string
+          error_code?: string | null
+          error_message?: string | null
+          id?: string
+          order_group_id?: string | null
+          order_number?: string
+          payment_key?: string | null
+          result?: Database["public"]["Enums"]["payment_attempt_result"]
+          stage?: Database["public"]["Enums"]["payment_attempt_stage"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_attempts_order_group_id_order_groups_id_fk"
+            columns: ["order_group_id"]
+            isOneToOne: false
+            referencedRelation: "order_groups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       payments: {
         Row: {
           approved_at: string | null
@@ -2764,6 +2812,12 @@ export type Database = {
         | "shipped"
         | "delivered"
         | "cancelled"
+      payment_attempt_result: "success" | "failed"
+      payment_attempt_stage:
+        | "confirm"
+        | "status_check"
+        | "void"
+        | "fail_callback"
       payment_method_type:
         | "bank_transfer"
         | "credit_card"
@@ -3007,6 +3061,13 @@ export const Constants = {
         "shipped",
         "delivered",
         "cancelled",
+      ],
+      payment_attempt_result: ["success", "failed"],
+      payment_attempt_stage: [
+        "confirm",
+        "status_check",
+        "void",
+        "fail_callback",
       ],
       payment_method_type: [
         "bank_transfer",

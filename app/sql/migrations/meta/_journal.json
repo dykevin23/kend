@@ -309,6 +309,13 @@
       "when": 1797236543044,
       "tag": "0043_goofy_mimic",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1797403912819,
+      "tag": "0044_lonely_photon",
+      "breakpoints": true
     }
   ]
 }

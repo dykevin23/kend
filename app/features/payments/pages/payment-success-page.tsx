@@ -4,10 +4,13 @@ import type { Route } from "./+types/payment-success-page";
 import { makeSSRClient } from "~/supa-client";
 import { makeAdminClient } from "~/lib/supa-admin.server";
 import {
+  cancelPayment,
   confirmPayment,
+  getPayment,
   mapTossMethodToEnum,
+  recordPaymentAttempt,
 } from "~/features/payments/mutations.server";
-import { failOrderGroup } from "~/features/orders/mutations.server";
+import { failOrderGroup, PAYMENT_WAITING_STATUSES } from "~/features/orders/mutations.server";
 import type { Json } from "database.types";
 
 /**
@@ -50,9 +53,24 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
     return redirect("/carts?payment_error=" + encodeURIComponent("주문 정보를 찾을 수 없습니다."));
   }
 
-  // 이미 결제 완료된 주문인지 확인
-  if (orderGroup.status === "paid") {
+  // 이미 결제 완료 → 완료 화면 (새로고침·중복 이동). 결제 후 취소·환불된 묶음도 완료 화면이 주문 상세로 보낸다
+  const isWaiting = (PAYMENT_WAITING_STATUSES as readonly string[]).includes(orderGroup.status);
+  if (!isWaiting && orderGroup.status !== "failed") {
     return redirect(`/orders/complete/${orderId}`);
+  }
+
+  // 결제 대기가 아니면(15분 지나 자동 정리됐거나 결제창 실패 처리됨) 승인하지 않는다 —
+  // 승인하지 않은 결제는 Toss가 청구하지 않으므로 돈이 빠지지 않는다 (#11)
+  if (orderGroup.status === "failed") {
+    await recordPaymentAttempt({
+      orderGroupId: orderGroup.id, orderNumber: orderId, paymentKey, amount,
+      stage: "confirm", result: "failed", errorCode: "ORDER_EXPIRED", errorMessage: "결제 대기 아님 — 승인 요청 안 함",
+    });
+    trackServer(request, user.id, "payment_failed", { reason: "order_expired" });
+    return redirect(
+      "/carts?payment_error=" +
+        encodeURIComponent("결제 시간이 지나 주문이 취소되었어요. 결제는 청구되지 않았으니 다시 주문해 주세요.")
+    );
   }
 
   if (orderGroup.total_amount !== amount) {
@@ -60,12 +78,36 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
     // (handle_order_cancelled 트리거는 orders.status='cancelled' 전이에만 반응) —
     // failOrderGroup이 orders 취소까지 같이 처리한다
     await failOrderGroup(db, orderGroup.id);
+    await recordPaymentAttempt({
+      orderGroupId: orderGroup.id, orderNumber: orderId, paymentKey, amount,
+      stage: "confirm", result: "failed", errorCode: "AMOUNT_MISMATCH", errorMessage: `주문 금액 ${orderGroup.total_amount}`,
+    });
     trackServer(request, user.id, "payment_failed", { reason: "amount_mismatch" });
     return redirect("/carts?payment_error=" + encodeURIComponent("결제 금액이 일치하지 않습니다."));
   }
 
-  // 2. TossPayments Confirm API 호출
-  const confirmResult = await confirmPayment({ paymentKey, orderId, amount });
+  // 2. TossPayments Confirm API 호출 (멱등키 confirm-{주문번호})
+  let confirmResult = await confirmPayment({ paymentKey, orderId, amount });
+  await recordPaymentAttempt({
+    orderGroupId: orderGroup.id, orderNumber: orderId, paymentKey, amount,
+    stage: "confirm", result: confirmResult.success ? "success" : "failed",
+    errorCode: confirmResult.code, errorMessage: confirmResult.success ? null : confirmResult.error,
+  });
+
+  // 결과를 알 수 없는 실패(네트워크·Toss 5xx) → Toss에 실제 상태를 다시 물어본다.
+  // 이미 승인(DONE)됐으면 성공으로 이어서 처리 — 실패로 단정하면 돈만 빠지고 주문은 취소된다 (#11)
+  if (!confirmResult.success && confirmResult.ambiguous) {
+    const check = await getPayment(paymentKey);
+    const tossStatus = check.data?.status as string | undefined;
+    const approved =
+      check.success && tossStatus === "DONE" && check.data?.orderId === orderId && check.data?.totalAmount === amount;
+    await recordPaymentAttempt({
+      orderGroupId: orderGroup.id, orderNumber: orderId, paymentKey, amount,
+      stage: "status_check", result: approved ? "success" : "failed",
+      errorCode: check.success ? (tossStatus ?? null) : check.code, errorMessage: check.success ? null : check.error,
+    });
+    if (approved) confirmResult = { success: true, data: check.data };
+  }
 
   if (!confirmResult.success) {
     await failOrderGroup(db, orderGroup.id);
@@ -75,12 +117,13 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
     );
   }
 
-  // 3. order_group 상태 업데이트
+  // 3. order_group 상태 업데이트 — 결제 대기인 묶음만 paid로, 결과 확인.
+  // 승인 직후 자동 정리(15분)와 겹쳤거나 저장이 실패하면 돈만 빠진 상태가 되므로 즉시 전액 취소(void) (#11)
   const paymentData = confirmResult.data as Record<string, unknown> | undefined;
   const tossMethod = (paymentData?.method as string) ?? "";
   const paymentMethod = mapTossMethodToEnum(tossMethod);
 
-  await db
+  const { data: paidRows, error: paidError } = await db
     .from("order_groups")
     .update({
       status: "paid",
@@ -88,7 +131,39 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
       payment_method: paymentMethod,
       paid_at: new Date().toISOString(),
     })
-    .eq("id", orderGroup.id);
+    .eq("id", orderGroup.id)
+    .in("status", [...PAYMENT_WAITING_STATUSES])
+    .select("id");
+
+  if (paidError || !paidRows?.length) {
+    const reason = paidError ? `주문 저장 실패: ${paidError.message}` : "승인 후 주문이 결제 대기가 아님(자동 정리 경합)";
+    console.error("[payment-success] paid update failed → void:", orderId, reason);
+    const voidResult = await cancelPayment({
+      paymentKey,
+      cancelReason: "주문 처리 실패로 결제 자동 취소",
+      idempotencyKey: `void-${orderId}`,
+    });
+    await recordPaymentAttempt({
+      orderGroupId: orderGroup.id, orderNumber: orderId, paymentKey, amount,
+      stage: "void", result: voidResult.success ? "success" : "failed",
+      errorCode: voidResult.success ? null : voidResult.code,
+      errorMessage: voidResult.success ? reason : `${reason} / 취소 실패: ${voidResult.error}`,
+    });
+    if (!voidResult.success) {
+      // 돈이 빠졌는데 취소도 못 함 → 관리자가 Toss 콘솔에서 직접 취소해야 함 (#9 알림 연결 예정)
+      console.error("[payment-success] VOID FAILED — 수동 취소 필요:", orderId, voidResult.code);
+    }
+    await failOrderGroup(db, orderGroup.id);
+    trackServer(request, user.id, "payment_failed", { reason: voidResult.success ? "voided" : "void_failed" });
+    return redirect(
+      "/carts?payment_error=" +
+        encodeURIComponent(
+          voidResult.success
+            ? "주문을 처리하지 못해 결제를 취소했어요. 다시 주문해 주세요."
+            : "주문 처리 중 문제가 생겼어요. 결제 금액은 확인 후 취소해 드릴게요. 고객센터로 문의해 주세요."
+        )
+    );
+  }
 
   trackServer(request, user.id, "payment_succeeded", {
     order_group_id: orderGroup.id,
@@ -101,7 +176,7 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
   const easyPay = paymentData?.easyPay as Record<string, unknown> | null;
   const receipt = paymentData?.receipt as Record<string, unknown> | null;
 
-  await db.from("payments").insert({
+  const { error: paymentInsertError } = await db.from("payments").insert({
     order_group_id: orderGroup.id,
     payment_key: paymentKey,
     order_id: orderId,
@@ -123,6 +198,10 @@ export const loader = async ({ request }: Route.LoaderArgs) => {
     receipt_url: (receipt?.url as string) ?? null,
     raw_response: (paymentData ?? null) as Json,
   });
+  if (paymentInsertError) {
+    // 주문은 정상 결제 완료라 취소하지 않는다 — 결제 상세만 빠진 상태(승인 기록은 payment_attempts에 있음)
+    console.error("[payment-success] payments insert failed:", orderId, paymentInsertError.message);
+  }
 
   // 5. 장바구니 정리 (서버에서 처리)
   const { data: cartItems } = await client

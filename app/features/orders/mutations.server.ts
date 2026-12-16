@@ -22,11 +22,19 @@ const SHIPPED_ORDER_STATUSES = ["shipped", "delivered"];
  * orders.cancelled 처리를 항상 같이 한다. 이 함수가 거기 쓰인 것과 동일한 패턴을
  * loader(payment-fail-page, payment-success-page)에서도 쓰도록 통일한 것.
  */
-export const failOrderGroup = async (client: Client, orderGroupId: string) => {
-  await client
+/** 결제 전(대기) 묶음 상태 — 카드 결제 진행 중 / 무통장 대기 */
+export const PAYMENT_WAITING_STATUSES = ["payment_in_progress", "payment_pending"] as const;
+
+export const failOrderGroup = async (client: Client, orderGroupId: string): Promise<boolean> => {
+  // 결제 대기 묶음만 실패로 — 이미 결제 완료(paid)된 묶음을 실패로 바꾸면
+  // 돈은 빠졌는데 환불 트리거도 건너뛴다(failed = 결제 전 정리로 취급). 결제 실패 주소 재진입·승인 중복 대비 (#11)
+  const { data: failed } = await client
     .from("order_groups")
     .update({ status: "failed" })
-    .eq("id", orderGroupId);
+    .eq("id", orderGroupId)
+    .in("status", [...PAYMENT_WAITING_STATUSES])
+    .select("id");
+  if (!failed?.length) return false;
 
   // handle_order_cancelled 트리거가 재고를 복원한다. order_groups는 이미 failed로
   // 바뀐 뒤라 트리거의 "그룹 승격"(status='paid'일 때만 동작)은 안 걸려 failed로 유지된다.
@@ -35,6 +43,7 @@ export const failOrderGroup = async (client: Client, orderGroupId: string) => {
     .update({ status: "cancelled" })
     .eq("order_group_id", orderGroupId)
     .neq("status", "cancelled");
+  return true;
 };
 
 interface CancelOrderGroupParams {
