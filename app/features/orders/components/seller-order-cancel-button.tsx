@@ -13,25 +13,35 @@ export default function SellerOrderCancelButton({
   orderId,
   sellerName,
   amount,
+  productAmount,
+  shippingFee,
   isOnlyRemaining,
 }: {
   orderGroupId: string;
   orderId: string;
   sellerName: string;
+  /** 환불 금액 = 판매자 주문 합계 (발송 전 취소라 배송비 포함) */
   amount: number;
+  productAmount: number;
+  shippingFee: number;
   /** 남은 주문이 이것 하나뿐 — "주문 취소"로 표시 */
   isOnlyRemaining: boolean;
 }) {
   const fetcher = useFetcher<{ success: boolean; error?: string }>();
   const { alert, confirm } = useAlert();
   const isCancelling = fetcher.state !== "idle";
+  // 배송비가 있으면 내역을 함께 — 상품가와 환불액이 달라 보이는 혼란 방지
+  const amountText =
+    shippingFee > 0
+      ? `${amount.toLocaleString()}원(상품 ${productAmount.toLocaleString()}원 + 배송비 ${shippingFee.toLocaleString()}원)`
+      : `${amount.toLocaleString()}원`;
 
   useEffect(() => {
     if (fetcher.state !== "idle" || !fetcher.data) return;
     if (fetcher.data.success) {
       alert({
         title: "주문을 취소했어요",
-        message: `${amount.toLocaleString()}원이 환불돼요. 카드사에 따라 3~5영업일 걸릴 수 있어요.`,
+        message: `${amountText}이 환불돼요. 카드사에 따라 3~5영업일 걸릴 수 있어요.`,
         primaryButton: { label: "확인" },
       });
     } else {
@@ -46,7 +56,7 @@ export default function SellerOrderCancelButton({
   const handleClick = () => {
     confirm({
       title: isOnlyRemaining ? "주문 취소" : `${sellerName} 주문 취소`,
-      message: `${sellerName} 상품을 취소하고 ${amount.toLocaleString()}원을 환불합니다.${
+      message: `${sellerName} 상품을 취소하고 ${amountText}을 환불합니다.${
         isOnlyRemaining ? "" : "\n다른 판매자 상품은 그대로 진행돼요."
       } 계속하시겠어요?`,
       primaryButton: {

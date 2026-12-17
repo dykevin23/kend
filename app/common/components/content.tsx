@@ -37,7 +37,10 @@ export default function Content({
         className={cn("flex-1 min-h-0 overflow-y-auto w-full", className)}
       >
         {pullToRefresh && <PullToRefreshIndicator distance={distance} refreshing={refreshing} />}
-        <div className={cn({ "pb-[5.5rem]": footer })}>{children}</div>
+        {/* 하단 고정 버튼이 없는 화면도 마지막 내용이 홈 바에 붙지 않게 기본 여백 (2026-12 — 주문 상세 등) */}
+        <div className={footer ? "pb-[5.5rem]" : "pb-[calc(1.5rem+var(--safe-area-inset-bottom))]"}>
+          {children}
+        </div>
       </main>
       {footer && <BottomButtonArea>{footer}</BottomButtonArea>}
     </div>

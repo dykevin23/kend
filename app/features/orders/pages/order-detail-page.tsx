@@ -259,6 +259,8 @@ export default function OrderDetailPage() {
                       orderId={order.id}
                       sellerName={order.sellerName}
                       amount={order.totalAmount}
+                      productAmount={order.productAmount}
+                      shippingFee={order.shippingFee}
                       isOnlyRemaining={activeOrderCount === 1}
                     />
                   </div>
