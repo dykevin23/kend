@@ -107,7 +107,7 @@ export default function StorePage() {
       : products.filter((product) => product.mainCategory === activeTab);
 
   return (
-    <Content hideHeader className="bg-white">
+    <Content hideHeader className="bg-gray-50">
       <FloatingHeader heroRatio={9 / 16} />
       <Banner images={bannerImages} variant="hero" />
 
@@ -160,7 +160,7 @@ export default function StorePage() {
         ))}
       </Tabs>
 
-      <div className="min-h-[50vh] px-5 pt-4 pb-24 bg-gray-50">
+      <div className="min-h-[50vh] px-5 pt-4 bg-gray-50">
         {filteredProducts.length === 0 ? (
           <div className="flex w-full py-10 justify-center items-center">
             <span className="text-sm text-gray-500">등록된 상품이 없습니다.</span>

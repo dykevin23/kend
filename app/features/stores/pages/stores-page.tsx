@@ -54,7 +54,7 @@ export default function StoresPage() {
         ))}
       </Tabs>
 
-      <div className="flex flex-col gap-[18px] pt-[18px] pb-24">
+      <div className="flex flex-col gap-[18px] pt-[18px] pb-16">
         <Banner images={bannerImages} />
 
         <div className="flex flex-col gap-[18px] px-5">

@@ -60,7 +60,7 @@ export default function LikesPage() {
 
   return (
     <Content headerPorps={{ title: "좋아요" }}>
-      <div className="pb-20">
+      <div className="pb-16">
         <div className="flex w-full items-center">
           <Tabs scrollable>
             <Tab

@@ -404,8 +404,8 @@ export default function MyPage() {
         </div>
       </div>
 
-      {/* 하단 탭바(fixed)에 가리지 않도록 여백은 푸터 아래에 둔다 — 탭바 높이 + 홈 인디케이터 */}
-      <div className="pb-[calc(4rem+var(--safe-area-inset-bottom))]">
+      {/* 하단 탭바(fixed)에 가리지 않도록 탭바 높이만 — 홈 인디케이터 여백은 Content가 준다 */}
+      <div className="pb-16">
         <CompanyFooter />
       </div>
     </Content>

@@ -31,7 +31,7 @@ export default function ChildrenOverviewLayout() {
 
   return (
     <Content headerPorps={{ title: "성장기록" }} className="bg-gray-50">
-      <div className="flex flex-col w-full min-h-full pb-20">
+      <div className="flex flex-col w-full min-h-full pb-16">
         {/* 자녀 선택 영역 */}
         <div className="flex w-full items-center gap-2 px-5 py-3 bg-white">
           {/* + 버튼 */}

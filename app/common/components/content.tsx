@@ -37,8 +37,9 @@ export default function Content({
         className={cn("flex-1 min-h-0 overflow-y-auto w-full", className)}
       >
         {pullToRefresh && <PullToRefreshIndicator distance={distance} refreshing={refreshing} />}
-        {/* 하단 고정 버튼이 없는 화면도 마지막 내용이 홈 바에 붙지 않게 기본 여백 (2026-12 — 주문 상세 등) */}
-        <div className={footer ? "pb-[5.5rem]" : "pb-[calc(1.5rem+var(--safe-area-inset-bottom))]"}>
+        {/* 하단 여백 (2026-12): 고정 버튼 영역(sticky)은 콘텐츠를 가리지 않으니 약간만, 없으면 홈 바 높이 + 1.5rem
+            하단 탭(fixed) 화면은 각 페이지가 탭 높이(pb-16)만 더한다 */}
+        <div className={footer ? "pb-6" : "pb-[calc(1.5rem+var(--safe-area-inset-bottom))]"}>
           {children}
         </div>
       </main>
