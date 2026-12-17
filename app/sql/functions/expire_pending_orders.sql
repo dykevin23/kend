@@ -32,30 +32,52 @@ AS $$
 DECLARE
   v_count INTEGER;
   v_group_ids UUID[];
+  v_stuck_ids UUID[];
 BEGIN
   SELECT array_agg(id) INTO v_group_ids
     FROM order_groups
    WHERE status = 'payment_in_progress'
      AND created_at < now() - interval '15 minutes';
 
-  IF v_group_ids IS NULL THEN
-    RETURN 0;
+  IF v_group_ids IS NOT NULL THEN
+    UPDATE order_groups
+       SET status = 'failed',
+           updated_at = now()
+     WHERE id = ANY(v_group_ids);
+
+    GET DIAGNOSTICS v_count = ROW_COUNT;
+
+    UPDATE orders
+       SET status = 'cancelled',
+           updated_at = now()
+     WHERE order_group_id = ANY(v_group_ids)
+       AND status <> 'cancelled';
   END IF;
 
-  UPDATE order_groups
-     SET status = 'failed',
-         updated_at = now()
-   WHERE id = ANY(v_group_ids);
+  -- 안전망 (2026-12 #12): 묶음은 failed인데 하위 주문이 살아 있는 경우 정리
+  -- failOrderGroup(kend 서버)은 묶음 → 주문 순서로 따로 update해서, 그 사이 오류가 나면
+  -- 재고가 묶인 채 남는다(2026-09 재고 버그와 같은 상태). 주문을 cancelled로 바꾸면
+  -- 재고 복원 트리거가 돌려놓는다. failed는 결제 전 정리라 환불 대상이 아니다(processCancelledOrderRefunds도 건너뜀).
+  -- 방금 failed가 된 묶음은 서버가 아직 주문을 바꾸는 중일 수 있어 1분 여유를 둔다.
+  -- 정리한 게 있으면 코드 경로 버그 신호라 WARNING 로그 (Supabase 대시보드 Postgres 로그)
+  WITH stuck AS (
+    UPDATE orders o
+       SET status = 'cancelled',
+           updated_at = now()
+      FROM order_groups g
+     WHERE g.id = o.order_group_id
+       AND g.status = 'failed'
+       AND g.updated_at < now() - interval '1 minute'
+       AND o.status <> 'cancelled'
+    RETURNING o.order_group_id
+  )
+  SELECT array_agg(DISTINCT order_group_id) INTO v_stuck_ids FROM stuck;
 
-  GET DIAGNOSTICS v_count = ROW_COUNT;
+  IF v_stuck_ids IS NOT NULL THEN
+    RAISE WARNING 'expire_pending_orders: failed 묶음의 살아 있는 주문 정리 (재고 복원) order_groups=%', v_stuck_ids;
+  END IF;
 
-  UPDATE orders
-     SET status = 'cancelled',
-         updated_at = now()
-   WHERE order_group_id = ANY(v_group_ids)
-     AND status <> 'cancelled';
-
-  RETURN v_count;
+  RETURN coalesce(v_count, 0);
 END;
 $$;
 

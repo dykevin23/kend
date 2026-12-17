@@ -1,4 +1,5 @@
 import {
+  index,
   integer,
   pgEnum,
   pgTable,
@@ -68,6 +69,8 @@ export const reviews = pgTable(
   },
   (table) => [
     unique("reviews_delivery_item_id_unique").on(table.delivery_item_id),
+    index("reviews_product_id_created_at_idx").on(table.product_id, table.created_at.desc()),
+    index("reviews_user_id_idx").on(table.user_id),
   ]
 );
 

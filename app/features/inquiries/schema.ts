@@ -1,4 +1,4 @@
-import { pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { index, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { profiles } from "../users/schema";
 import { orderItems } from "../orders/schema";
 
@@ -62,4 +62,9 @@ export const inquiries = pgTable("inquiries", {
 
   created_at: timestamp({ withTimezone: true }).notNull().defaultNow(),
   updated_at: timestamp({ withTimezone: true }).notNull().defaultNow(),
-});
+},
+  (table) => [
+    index("inquiries_user_id_idx").on(table.user_id),
+    index("inquiries_order_item_id_idx").on(table.order_item_id),
+  ]
+);

@@ -1,4 +1,5 @@
 import {
+  index,
   integer,
   jsonb,
   pgEnum,
@@ -230,7 +231,11 @@ export const orderGroups = pgTable("order_groups", {
 
   created_at: timestamp({ withTimezone: true }).notNull().defaultNow(),
   updated_at: timestamp({ withTimezone: true }).notNull().defaultNow(),
-});
+},
+  (table) => [
+    index("order_groups_user_id_created_at_idx").on(table.user_id, table.created_at.desc()),
+  ]
+);
 
 /**
  * 결제(payments) 테이블 - TossPayments 결제 상세 정보
@@ -289,7 +294,11 @@ export const payments = pgTable("payments", {
   raw_response: jsonb().$type<Record<string, unknown>>(),
 
   created_at: timestamp({ withTimezone: true }).notNull().defaultNow(),
-});
+},
+  (table) => [
+    index("payments_order_group_id_idx").on(table.order_group_id),
+  ]
+);
 
 /**
  * 결제 시도 기록 (2026-12 #11) — 성공·실패·취소(void)를 모두 쌓는다. CS 대응·실패율 분석·수동 처리 대상 찾기용
@@ -317,7 +326,11 @@ export const paymentAttempts = pgTable("payment_attempts", {
   error_code: text(),
   error_message: text(),
   created_at: timestamp({ withTimezone: true }).notNull().defaultNow(),
-}).enableRLS();
+},
+  (table) => [
+    index("payment_attempts_order_group_id_idx").on(table.order_group_id),
+  ]
+).enableRLS();
 
 /**
  * 주문(orders) 테이블 - 판매자별 주문 단위
@@ -371,7 +384,12 @@ export const orders = pgTable("orders", {
 
   created_at: timestamp({ withTimezone: true }).notNull().defaultNow(),
   updated_at: timestamp({ withTimezone: true }).notNull().defaultNow(),
-});
+},
+  (table) => [
+    index("orders_order_group_id_idx").on(table.order_group_id),
+    index("orders_seller_id_created_at_idx").on(table.seller_id, table.created_at.desc()),
+  ]
+);
 
 /**
  * 주문 상품(order_items) 테이블
@@ -431,7 +449,13 @@ export const orderItems = pgTable("order_items", {
   ship_from_region: text(),
 
   created_at: timestamp({ withTimezone: true }).notNull().defaultNow(),
-});
+},
+  (table) => [
+    index("order_items_order_id_idx").on(table.order_id),
+    index("order_items_product_id_idx").on(table.product_id),
+    index("order_items_sku_id_idx").on(table.sku_id),
+  ]
+);
 
 /**
  * 배송(deliveries) 테이블 - 물류 단위
@@ -472,7 +496,11 @@ export const deliveries = pgTable("deliveries", {
 
   created_at: timestamp({ withTimezone: true }).notNull().defaultNow(),
   updated_at: timestamp({ withTimezone: true }).notNull().defaultNow(),
-});
+},
+  (table) => [
+    index("deliveries_order_id_idx").on(table.order_id),
+  ]
+);
 
 /**
  * 배송 상품(delivery_items) 테이블 - 부분취소/교환의 핵심 단위
@@ -524,4 +552,9 @@ export const deliveryItems = pgTable("delivery_items", {
 
   created_at: timestamp({ withTimezone: true }).notNull().defaultNow(),
   updated_at: timestamp({ withTimezone: true }).notNull().defaultNow(),
-});
+},
+  (table) => [
+    index("delivery_items_delivery_id_idx").on(table.delivery_id),
+    index("delivery_items_order_item_id_idx").on(table.order_item_id),
+  ]
+);
