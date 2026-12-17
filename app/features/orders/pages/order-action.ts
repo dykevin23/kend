@@ -3,7 +3,7 @@ import { makeSSRClient } from "~/supa-client";
 import { makeAdminClient } from "~/lib/supa-admin.server";
 import { createOrder, confirmPurchase, requestReturn } from "~/features/orders/mutations";
 import type { ReturnReasonType } from "~/features/orders/types";
-import { cancelOrderGroup } from "~/features/orders/mutations.server";
+import { cancelOrdersByBuyer } from "~/features/orders/mutations.server";
 import { actionErrorResponse } from "~/lib/error-handler";
 import type { Route } from "./+types/order-action";
 import type { OrderItem, SellerOrderGroup } from "~/features/orders/types";
@@ -76,12 +76,19 @@ export const action = async ({ request }: Route.ActionArgs) => {
         return { success: false, error: "주문 정보가 없습니다." };
       }
 
-      const result = await cancelOrderGroup(db, {
+      // 판매자 주문 단위 취소 (#33) — orderId가 있으면 그 판매자 주문만, 없으면 남은 주문 전부
+      const orderId = formData.get("orderId") as string | null;
+      const result = await cancelOrdersByBuyer(db, {
         userId: user.id,
         orderGroupId,
+        orderIds: orderId ? [orderId] : undefined,
         cancelReason,
       });
-      trackServer(request, user.id, "order_cancelled", { order_group_id: result.orderGroupId });
+      trackServer(request, user.id, "order_cancelled", {
+        order_group_id: result.orderGroupId,
+        scope: orderId ? "seller_order" : "all_remaining",
+        order_count: result.cancelledOrderIds.length,
+      });
 
       return {
         success: true,

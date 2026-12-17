@@ -124,3 +124,9 @@ export function getItemStatusLabel(
 ): { label: string; color: string } {
   return getReturnStatusLabel(item) ?? getOrderStatusLabel(orderStatus);
 }
+
+/** 구매자가 직접 취소할 수 있는 판매자 주문 상태 — 발송 전 (#33, 서버 cancelOrdersByBuyer와 공용) */
+export const BUYER_CANCELLABLE_ORDER_STATUSES = ["pending", "confirmed", "preparing"];
+
+/** 구매자 취소 가능 묶음 상태 — 결제 완료, 또는 판매자 일부 취소로 부분 환불된 묶음 */
+export const BUYER_CANCELLABLE_GROUP_STATUSES = ["paid", "partially_refunded"];

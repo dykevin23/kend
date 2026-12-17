@@ -7,11 +7,17 @@ import { makeSSRClient } from "~/supa-client";
 import { getOrderGroupDetail } from "../queries";
 import OrderItemCard from "../components/order-item-card";
 import ReturnRequestDialog from "../components/return-request-dialog";
+import SellerOrderCancelButton from "../components/seller-order-cancel-button";
 import {
   ConfirmPurchaseButton,
   BulkConfirmPurchaseButton,
 } from "../components/confirm-purchase-button";
-import { getReturnStatusLabel, getConfirmPurchaseGroup } from "../utils";
+import {
+  BUYER_CANCELLABLE_GROUP_STATUSES,
+  BUYER_CANCELLABLE_ORDER_STATUSES,
+  getReturnStatusLabel,
+  getConfirmPurchaseGroup,
+} from "../utils";
 import { getReviewedDeliveryItems } from "~/features/reviews/queries";
 import ReviewWriteButton from "~/features/reviews/components/review-write-button";
 import type { Route } from "./+types/order-detail-page";
@@ -112,6 +118,7 @@ function OrderTimeline({ order }: { order: Route.ComponentProps["loaderData"]["o
 
 export default function OrderDetailPage() {
   const { orderGroup, reviewedDeliveryItems } = useLoaderData<typeof loader>();
+  const activeOrderCount = orderGroup.orders.filter((order) => order.status !== "cancelled").length;
 
   return (
     <Content headerPorps={{ title: "주문 상세", useRight: false }}>
@@ -242,6 +249,20 @@ export default function OrderDetailPage() {
               <div className="px-4 pb-3">
                 <OrderTimeline order={order} />
               </div>
+
+              {/* 판매자 주문 단위 취소 — 발송 전이면 다른 판매자 상태와 무관하게 (#33) */}
+              {BUYER_CANCELLABLE_GROUP_STATUSES.includes(orderGroup.status) &&
+                BUYER_CANCELLABLE_ORDER_STATUSES.includes(order.status) && (
+                  <div className="px-4 pb-4">
+                    <SellerOrderCancelButton
+                      orderGroupId={orderGroup.id}
+                      orderId={order.id}
+                      sellerName={order.sellerName}
+                      amount={order.totalAmount}
+                      isOnlyRemaining={activeOrderCount === 1}
+                    />
+                  </div>
+                )}
             </div>
           );
         })}

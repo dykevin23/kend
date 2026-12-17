@@ -11,10 +11,14 @@ import {
 import ReviewWriteButton from "~/features/reviews/components/review-write-button";
 import { Button } from "~/common/components/ui/button";
 import { useAlert } from "~/hooks/useAlert";
-import { getItemStatusLabel, getConfirmPurchaseGroup } from "../utils";
+import {
+  BUYER_CANCELLABLE_GROUP_STATUSES,
+  BUYER_CANCELLABLE_ORDER_STATUSES,
+  getItemStatusLabel,
+  getConfirmPurchaseGroup,
+} from "../utils";
 
 /** 이미 결론이 난 상태 — 구매자가 (재)취소할 수 없다 (배송 시작됐거나, 이미 취소됨) */
-const RESOLVED_ORDER_STATUSES = ["shipped", "delivered", "cancelled"];
 
 interface OrderGroupCardProps {
   orderGroup: UserOrderGroup;
@@ -172,12 +176,14 @@ export default function OrderGroupCard({
 
   const isCancelling = fetcher.state !== "idle";
 
-  // 결제 완료 + 배송 시작 전 + 아직 취소되지 않은 주문만 취소 가능 (서버에서도 동일하게 재검증한다)
+  // 남은(취소 안 된) 판매자 주문이 모두 발송 전이면 목록에서 한 번에 취소 (서버에서도 동일하게 재검증한다, #33)
+  // 판매자가 먼저 일부를 취소해 부분 환불된 묶음도 남은 주문은 취소 가능. 일부가 발송됐으면 주문 상세에서 판매자별로
+  const activeOrders = orderGroup.orders.filter((order) => order.status !== "cancelled");
+  const hasCancelledOrder = activeOrders.length < orderGroup.orders.length;
   const canCancel =
-    orderGroup.status === "paid" &&
-    !orderGroup.orders.some((order) =>
-      RESOLVED_ORDER_STATUSES.includes(order.status)
-    );
+    BUYER_CANCELLABLE_GROUP_STATUSES.includes(orderGroup.status) &&
+    activeOrders.length > 0 &&
+    activeOrders.every((order) => BUYER_CANCELLABLE_ORDER_STATUSES.includes(order.status));
 
   // 취소 실패 시 사유 안내
   useEffect(() => {
@@ -193,7 +199,9 @@ export default function OrderGroupCard({
   const handleCancelOrder = () => {
     confirm({
       title: "주문 취소",
-      message: "이 주문 전체를 취소하고 결제 금액을 환불합니다. 계속하시겠어요?",
+      message: hasCancelledOrder
+        ? "남은 주문을 모두 취소하고 남은 결제 금액을 환불합니다. 계속하시겠어요?"
+        : "이 주문 전체를 취소하고 결제 금액을 환불합니다. 계속하시겠어요?",
       primaryButton: {
         label: "주문 취소",
         onClick: () => {
@@ -230,7 +238,7 @@ export default function OrderGroupCard({
         />
       ))}
 
-      {/* 주문 취소 — 결제 단위(order_group) 전체 취소 */}
+      {/* 주문 취소 — 남은 판매자 주문 전부 (#33) */}
       {canCancel && (
         <div className="px-4 pb-4">
           <Button
