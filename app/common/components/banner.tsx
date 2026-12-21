@@ -10,6 +10,8 @@ import {
 interface BannerProps {
   images?: string[];
   /** card: 여백 안의 둥근 카드(스토어 목록) / hero: 화면 폭 꽉 채움(스토어 상세 상단) */
+  // 비율 5:2 고정 (2026-12, 16:9에서 축소) — 어떤 크기로 올려도 가운데 기준으로 잘라 채운다(object-cover).
+  // 판매자 등록 권장 1500×600, 중요한 글자·로고는 가운데. 바꾸면 store-page FloatingHeader heroRatio도 같이
   variant?: "card" | "hero";
 }
 
@@ -46,7 +48,7 @@ export default function Banner({ images = [], variant = "card" }: BannerProps) {
                   <img
                     src={url}
                     alt={`배너 ${index + 1}`}
-                    className="w-full aspect-[16/9] object-cover"
+                    className="w-full aspect-[5/2] object-cover"
                   />
                 </CarouselItem>
               ))}
@@ -76,7 +78,7 @@ export default function Banner({ images = [], variant = "card" }: BannerProps) {
       ) : (
         <div
           className={cn(
-            "flex justify-end items-center w-full aspect-[16/9]",
+            "flex justify-end items-center w-full aspect-[5/2]",
             "bg-linear-135 from-navy-900 via-navy-700 to-navy-600",
             !isHero && "rounded-card"
           )}

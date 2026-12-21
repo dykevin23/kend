@@ -108,7 +108,7 @@ export default function StorePage() {
 
   return (
     <Content hideHeader className="bg-gray-50">
-      <FloatingHeader heroRatio={9 / 16} />
+      <FloatingHeader heroRatio={2 / 5} />
       <Banner images={bannerImages} variant="hero" />
 
       <div className="flex flex-col px-5 pb-4 bg-white">
