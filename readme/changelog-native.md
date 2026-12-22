@@ -7,6 +7,23 @@ KEND-NATIVE React Native WebView 앱의 주요 변경사항을 날짜별로 기�
 
 ---
 
+## 2026-12-22
+
+### [KEND-NATIVE] Sentry 크래시·에러 수집 연동 (출시 체크리스트 — 운영 빌드 전 native 마지막 항목)
+
+- **목적**: 사용자 기기에서 앱이 꺼지거나 에러가 나도 알 방법이 없었음(빌드 26 실행 직후 크래시도 직접 설치해 보고서야 발견) → 출시 전 크래시 모니터링 확보
+- Sentry 조직 `aidenotion` / 프로젝트 `kend-native` (처음에 기본값 `react-native`로 생성 → slug 변경, `app.json` 반영). 저장소(GitHub) 연결은 하지 않음
+- **구현**:
+  - `@sentry/react-native` 설치, `app.json`에 Expo config plugin(빌드 시 소스맵·디버그 심볼 업로드), `metro.config.js` 신설(`getSentryExpoConfig`)
+  - `app/_layout.tsx`: `Sentry.init` + `Sentry.wrap` — **에러 모니터링만**(성능 추적 0, 세션 리플레이 없음 — 개인정보 노출 방지), `sendDefaultPii: false`, 로컬 개발(`__DEV__`)에서는 비활성
+  - environment: 운영 앱(`kend.co.kr`) = `production`, Kend Dev = `development`
+  - 빌드 업로드용 `SENTRY_AUTH_TOKEN`(Organization Token)을 EAS env `preview`·`production`에 secret으로 등록
+- **테스트 (iOS Kend Dev 빌드 `a332116`)** ✅ Sentry Releases에 `1.0.0 (28)` 자동 등록, 앱 실행 세션 수집·Crash Free Session Rate 100% 확인
+  - 미확인: 실제 에러 발생 시 코드 줄 번호 표시(소스맵), environment 필터 표시 — 에러가 아직 0건이라 확인 불가. 운영 빌드 이후 실제 에러로 확인 예정
+- 운영 앱(빌드 28)은 Sentry 이전 빌드라 미수집 — 운영 빌드 29부터 수집
+
+---
+
 ## 2026-12-16
 
 ### [KEND-NATIVE] 앱 외부 링크 갇힘 방지 — 결제·로그인 외 외부 사이트는 인앱 브라우저로 (출시 체크리스트 P0 #3)
