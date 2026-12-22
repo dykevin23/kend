@@ -143,7 +143,7 @@ export default function ReviewMoreMenu({
         <MoreHorizontal className="size-4" />
       </button>
 
-      <BottomSheet open={menuOpen} setOpen={setMenuOpen}>
+      <BottomSheet open={menuOpen} setOpen={setMenuOpen} title="리뷰 더보기">
         <div className="flex w-full flex-col pt-3">
           {reported ? (
             <button type="button" className="py-3.5 text-left text-sm" onClick={confirmCancelReport}>
@@ -167,7 +167,7 @@ export default function ReviewMoreMenu({
         </div>
       </BottomSheet>
 
-      <BottomSheet open={reportOpen} setOpen={setReportOpen}>
+      <BottomSheet open={reportOpen} setOpen={setReportOpen} title="리뷰 신고">
         <div className="flex w-full flex-col gap-3 pt-3">
           <span className="text-base font-bold">리뷰 신고</span>
           <span className="text-xs text-muted">신고 사유를 선택해 주세요. 여러 회원이 신고하면 바로 숨겨지고, 운영자가 확인해요.</span>

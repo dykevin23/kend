@@ -1,6 +1,6 @@
 import { X } from "lucide-react";
 import { cn } from "~/lib/utils";
-import { Dialog, DialogContent, DialogFooter, DialogHeader } from "./ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "./ui/dialog";
 
 interface ModalProps {
   open: boolean;
@@ -28,6 +28,7 @@ export default function Modal({
       <DialogContent
         className="flex flex-col w-full h-full rounded-none border-0"
         showCloseButton={false}
+        aria-describedby={undefined}
       >
         <DialogHeader className="relative flex flex-row h-13 shrink-0 items-center justify-between px-1.5 border-b border-gray-100">
           <button
@@ -38,9 +39,9 @@ export default function Modal({
           >
             <X className="size-[22px]" strokeWidth={2} />
           </button>
-          <span className="absolute left-1/2 -translate-x-1/2 text-base font-bold text-gray-900">
+          <DialogTitle className="absolute left-1/2 -translate-x-1/2 text-base leading-normal font-bold text-gray-900">
             {title}
-          </span>
+          </DialogTitle>
           <div className="flex size-[38px] items-center justify-center">
             {headerRight}
           </div>

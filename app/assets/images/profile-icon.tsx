@@ -7,7 +7,7 @@ export default function ProfileIcon() {
       viewBox="0 0 104 104"
       fill="none"
     >
-      <g clip-path="url(#clip0_1_1946)">
+      <g clipPath="url(#clip0_1_1946)">
         <rect width="104" height="104" rx="52" fill="#D8ECFF" />
         <path
           d="M7.22415 103.5C7.3886 82.7237 17.8153 62.1113 41.8888 62.1113C65.9624 62.1113 76.3891 82.7237 76.5535 103.5C76.5557 103.776 76.3316 104 76.0555 104H7.72217C7.44603 104 7.22196 103.776 7.22415 103.5Z"
@@ -36,9 +36,9 @@ export default function ProfileIcon() {
           width="51.3291"
           height="39.7778"
           filterUnits="userSpaceOnUse"
-          color-interpolation-filters="sRGB"
+          colorInterpolationFilters="sRGB"
         >
-          <feFlood flood-opacity="0" result="BackgroundImageFix" />
+          <feFlood floodOpacity="0" result="BackgroundImageFix" />
           <feColorMatrix
             in="SourceAlpha"
             type="matrix"

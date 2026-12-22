@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Form, useNavigation } from "react-router";
+import { useFetcher } from "react-router";
 import BottomSheet from "~/common/components/bottom-sheet";
 import DatePicker from "~/common/components/date-picker";
 import { Button } from "~/common/components/ui/button";
@@ -7,6 +7,8 @@ import { Input } from "~/common/components/ui/input";
 import { Label } from "~/common/components/ui/label";
 import { cn } from "~/lib/utils";
 import { format } from "date-fns";
+
+const GROWTH_FIELDS = ["height", "weight", "footSize", "headCircumference"];
 
 interface GrowthInputSheetProps {
   open: boolean;
@@ -21,8 +23,10 @@ export default function GrowthInputSheet({
   childId,
   childNickname,
 }: GrowthInputSheetProps) {
-  const navigation = useNavigation();
-  const isSubmitting = navigation.state === "submitting";
+  // fetcher로 제출 — 서버 응답을 받아 성공일 때만 닫고, 실패면 시트에 문구를 보여준다
+  const fetcher = useFetcher<{ success?: boolean; error?: string }>();
+  const isSubmitting = fetcher.state !== "idle";
+  const [error, setError] = useState<string | null>(null);
 
   const [measuredAt, setMeasuredAt] = useState<string>(
     format(new Date(), "yyyy-MM-dd")
@@ -32,17 +36,38 @@ export default function GrowthInputSheet({
   useEffect(() => {
     if (open) {
       setMeasuredAt(format(new Date(), "yyyy-MM-dd"));
+      setError(null);
     }
   }, [open]);
+
+  useEffect(() => {
+    if (fetcher.state !== "idle" || !fetcher.data) return;
+    if (fetcher.data.success) setOpen(false);
+    else if (fetcher.data.error) setError(fetcher.data.error);
+  }, [fetcher.state, fetcher.data, setOpen]);
+
+  // 아무것도 입력하지 않았으면 서버까지 보내지 않는다
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    const formData = new FormData(e.currentTarget);
+    const hasValue = GROWTH_FIELDS.some(
+      (field) => String(formData.get(field) ?? "").trim() !== ""
+    );
+    if (!hasValue) {
+      e.preventDefault();
+      setError("최소 하나의 측정값을 입력해주세요.");
+      return;
+    }
+    setError(null);
+  };
 
   const isToday = measuredAt === format(new Date(), "yyyy-MM-dd");
 
   return (
-    <BottomSheet open={open} setOpen={setOpen}>
+    <BottomSheet open={open} setOpen={setOpen} title={`${childNickname}의 성장 데이터 입력`}>
       <div className="w-full">
         <h2 className="text-xl font-bold pt-2 pb-6">{childNickname}의 성장 데이터</h2>
 
-        <Form method="post" onSubmit={() => setTimeout(() => setOpen(false), 100)}>
+        <fetcher.Form method="post" onSubmit={handleSubmit}>
           <input type="hidden" name="intent" value="addGrowth" />
           <input type="hidden" name="childId" value={childId} />
           <input type="hidden" name="measuredAt" value={measuredAt} />
@@ -104,6 +129,12 @@ export default function GrowthInputSheet({
             변경된 항목만 입력하면 됩니다.
           </p>
 
+          {error && (
+            <p role="alert" className="text-sm text-red-500 mb-3">
+              {error}
+            </p>
+          )}
+
           {/* 저장 버튼 */}
           <Button
             type="submit"
@@ -112,7 +143,7 @@ export default function GrowthInputSheet({
           >
             {isSubmitting ? "저장 중..." : "저장하기"}
           </Button>
-        </Form>
+        </fetcher.Form>
       </div>
     </BottomSheet>
   );

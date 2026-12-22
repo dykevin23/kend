@@ -26,12 +26,14 @@ function AlertDialogPortal({
   )
 }
 
-function AlertDialogOverlay({
-  className,
-  ...props
-}: React.ComponentProps<typeof AlertDialogPrimitive.Overlay>) {
+// Radix Portal(asChild)이 자식에 ref를 넘기므로 forwardRef 필요 (React 18 함수 컴포넌트는 ref를 못 받음)
+const AlertDialogOverlay = React.forwardRef<
+  React.ElementRef<typeof AlertDialogPrimitive.Overlay>,
+  React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Overlay>
+>(function AlertDialogOverlay({ className, ...props }, ref) {
   return (
     <AlertDialogPrimitive.Overlay
+      ref={ref}
       data-slot="alert-dialog-overlay"
       className={cn(
         "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-navy-900/50",
@@ -39,8 +41,8 @@ function AlertDialogOverlay({
       )}
       {...props}
     />
-  )
-}
+  );
+});
 
 function AlertDialogContent({
   className,

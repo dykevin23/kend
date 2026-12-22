@@ -68,7 +68,7 @@ export default function ReturnRequestDialog({
       >
         반품 신청
       </Button>
-      <BottomSheet open={open} setOpen={setOpen}>
+      <BottomSheet open={open} setOpen={setOpen} title="반품 신청">
         <div className="w-full">
           <h2 className="text-xl font-bold pt-2 pb-6">반품 신청</h2>
 

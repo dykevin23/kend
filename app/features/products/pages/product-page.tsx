@@ -622,7 +622,7 @@ export default function ProductPage() {
       </Content>
 
       {/* 옵션 선택 바텀시트 */}
-      <BottomSheet open={isOptionSheetOpen} setOpen={setIsOptionSheetOpen}>
+      <BottomSheet open={isOptionSheetOpen} setOpen={setIsOptionSheetOpen} title="옵션 선택">
         <div className="flex w-full items-center gap-3">
           {product.images[0] ? (
             <img

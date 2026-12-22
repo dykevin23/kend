@@ -57,10 +57,11 @@ export default function Select({
         </svg>
       </div>
 
-      <BottomSheet open={open} setOpen={setOpen}>
+      <BottomSheet open={open} setOpen={setOpen} title={placeholder}>
         <div className="flex w-full flex-col items-start">
           {options.map(({ label, value: optionValue }: SelectOptions) => (
             <div
+              key={optionValue}
               className="flex h-14 pt-2.5 px-6 items-center gap-2.5 self-stretch border-b-1 border-b-muted/30"
               onClick={() => handleSelect(optionValue)}
             >
