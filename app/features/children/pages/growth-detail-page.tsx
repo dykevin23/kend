@@ -1,7 +1,8 @@
 import { trackServer } from "~/lib/analytics.server";
-import { useState } from "react";
-import { Form, redirect, useLoaderData, useNavigation } from "react-router";
-import { Plus, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { redirect, useFetcher, useLoaderData } from "react-router";
+import { ChevronRight, Plus, Trash2, X } from "lucide-react";
+import { useAlert } from "~/hooks/useAlert";
 import Content from "~/common/components/content";
 import DatePicker from "~/common/components/date-picker";
 import { Button } from "~/common/components/ui/button";
@@ -10,7 +11,11 @@ import { Label } from "~/common/components/ui/label";
 import { makeSSRClient } from "~/supa-client";
 import { actionErrorResponse } from "~/lib/error-handler";
 import { getChildByCode, getGrowthRecords } from "../queries";
-import { createGrowthRecord } from "../mutations";
+import {
+  createGrowthRecord,
+  deleteGrowthValue,
+  updateGrowthValue,
+} from "../mutations";
 import type { Route } from "./+types/growth-detail-page";
 import { cn } from "~/lib/utils";
 import { format } from "date-fns";
@@ -44,7 +49,7 @@ export const loader = async ({ request, params }: Route.LoaderArgs) => {
   return { child, growthRecords };
 };
 
-export const action = async ({ request }: Route.ActionArgs) => {
+export const action = async ({ request, params }: Route.ActionArgs) => {
   const formData = await request.formData();
   const { client } = makeSSRClient(request);
   const {
@@ -96,6 +101,46 @@ export const action = async ({ request }: Route.ActionArgs) => {
     }
   }
 
+  if (intent === "updateSingleGrowth" || intent === "deleteSingleGrowth") {
+    const child = await getChildByCode(client, user.id, parseInt(params.childId, 10));
+    if (!child) return { error: "자녀를 찾을 수 없습니다." };
+
+    const recordId = formData.get("recordId")?.toString() ?? "";
+    const type = formData.get("type")?.toString() as GrowthType;
+    if (!recordId || !(type in GROWTH_LABELS)) {
+      return { error: "잘못된 요청입니다." };
+    }
+
+    try {
+      if (intent === "deleteSingleGrowth") {
+        await deleteGrowthValue(client, { childId: child.id, recordId, field: type });
+        trackServer(request, user.id, "growth_record_deleted", { measure: type });
+        return { success: true };
+      }
+
+      const value = parseFloat(formData.get("value")?.toString() ?? "");
+      const measuredAt = formData.get("measuredAt")?.toString() ?? "";
+      if (!Number.isFinite(value) || value <= 0) {
+        return { error: "측정값을 확인해주세요." };
+      }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(measuredAt)) {
+        return { error: "측정일을 확인해주세요." };
+      }
+
+      await updateGrowthValue(client, {
+        childId: child.id,
+        recordId,
+        field: type,
+        value,
+        measuredAt,
+      });
+      trackServer(request, user.id, "growth_record_updated", { measure: type });
+      return { success: true };
+    } catch (error) {
+      return actionErrorResponse(error);
+    }
+  }
+
   return { error: "잘못된 요청입니다." };
 };
 
@@ -111,16 +156,179 @@ const GROWTH_LABELS: Record<
   headCircumference: { label: "머리둘레", unit: "cm", placeholder: "48.0" },
 };
 
+type EditingRecord = { recordId: string; value: number; measuredAt: string };
+
+const todayString = () => format(new Date(), "yyyy-MM-dd");
+
+/**
+ * 측정값 입력 폼 — 추가·수정 공용.
+ * 수정 모드(editing)면 기존 값·날짜로 채우고 삭제 버튼을 보여준다.
+ */
+function RecordForm({
+  type,
+  childId,
+  editing,
+  onClose,
+}: {
+  type: GrowthType;
+  childId: string;
+  editing: EditingRecord | null;
+  onClose: () => void;
+}) {
+  // fetcher로 제출 — 성공일 때만 닫고, 실패면 폼에 문구를 보여준다
+  const fetcher = useFetcher<{ success?: boolean; error?: string }>();
+  const isSubmitting = fetcher.state !== "idle";
+  const [error, setError] = useState<string | null>(null);
+  const { confirm } = useAlert();
+
+  useEffect(() => {
+    if (fetcher.state !== "idle" || !fetcher.data) return;
+    if (fetcher.data.success) onClose();
+    else if (fetcher.data.error) setError(fetcher.data.error);
+  }, [fetcher.state, fetcher.data, onClose]);
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    const value = new FormData(e.currentTarget).get("value");
+    if (!String(value ?? "").trim()) {
+      e.preventDefault();
+      setError("측정값을 입력해주세요.");
+      return;
+    }
+    setError(null);
+  };
+  const [measuredAt, setMeasuredAt] = useState<string>(
+    editing?.measuredAt ?? todayString()
+  );
+  const isToday = measuredAt === todayString();
+  const { label, unit, placeholder } = GROWTH_LABELS[type];
+
+  const handleDelete = () => {
+    if (!editing) return;
+    confirm({
+      title: `${label} 기록 삭제`,
+      message: "이 기록을 삭제할까요? 삭제하면 되돌릴 수 없어요.",
+      primaryButton: {
+        label: "삭제",
+        onClick: () => {
+          const formData = new FormData();
+          formData.set("intent", "deleteSingleGrowth");
+          formData.set("recordId", editing.recordId);
+          formData.set("type", type);
+          fetcher.submit(formData, { method: "post" });
+        },
+      },
+      secondaryButton: { label: "취소" },
+    });
+  };
+
+  return (
+    <div className="p-4 bg-white rounded-xl border border-primary">
+      <div className="flex items-center justify-between mb-4">
+        <h4 className="font-medium">
+          {label} {editing ? "수정" : "추가"}
+        </h4>
+        <Button type="button" variant="ghost" size="icon-sm" onClick={onClose}>
+          <X size={20} />
+        </Button>
+      </div>
+
+      <fetcher.Form method="post" onSubmit={handleSubmit}>
+        <input
+          type="hidden"
+          name="intent"
+          value={editing ? "updateSingleGrowth" : "addSingleGrowth"}
+        />
+        <input type="hidden" name="childId" value={childId} />
+        {editing && (
+          <input type="hidden" name="recordId" value={editing.recordId} />
+        )}
+        <input type="hidden" name="type" value={type} />
+        <input type="hidden" name="measuredAt" value={measuredAt} />
+
+        {/* 측정일 */}
+        <div className="mb-4">
+          <Label className="text-muted-foreground mb-2 block">측정일</Label>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant={isToday ? "default" : "ghost"}
+              size="sm"
+              onClick={() => setMeasuredAt(todayString())}
+              className="rounded-full"
+            >
+              오늘
+            </Button>
+            <div className="flex-1">
+              <DatePicker
+                value={measuredAt}
+                onChange={setMeasuredAt}
+                placeholder="다른 날짜"
+                maxDate={new Date()}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* 측정값 */}
+        <div className="mb-4">
+          <Label className="text-muted-foreground mb-2 block">{label}</Label>
+          <div className="relative">
+            <Input
+              type="number"
+              name="value"
+              step="0.1"
+              inputMode="decimal"
+              defaultValue={editing?.value}
+              placeholder={placeholder}
+              className={cn(
+                "h-12 pr-12 rounded-xl text-right",
+                "border-muted/30",
+                "focus-visible:border-primary focus-visible:ring-0"
+              )}
+              autoFocus
+            />
+            <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+              {unit}
+            </span>
+          </div>
+        </div>
+
+        {error && (
+          <p role="alert" className="text-sm text-red-500 mb-3">
+            {error}
+          </p>
+        )}
+
+        <Button
+          type="submit"
+          disabled={isSubmitting}
+          className="w-full py-5 rounded-full"
+        >
+          {isSubmitting ? "저장 중..." : "저장하기"}
+        </Button>
+
+        {editing && (
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={isSubmitting}
+            onClick={handleDelete}
+            className="w-full mt-2 py-5 rounded-full text-red-500 hover:bg-red-50"
+          >
+            <Trash2 size={16} />
+            삭제하기
+          </Button>
+        )}
+      </fetcher.Form>
+    </div>
+  );
+}
+
 export default function GrowthDetailPage() {
   const { child, growthRecords } = useLoaderData<typeof loader>();
-  const navigation = useNavigation();
-  const isSubmitting = navigation.state === "submitting";
-
   const [selectedType, setSelectedType] = useState<GrowthType>("height");
   const [isAddingRecord, setIsAddingRecord] = useState(false);
-  const [measuredAt, setMeasuredAt] = useState<string>(
-    format(new Date(), "yyyy-MM-dd")
-  );
+  const [editing, setEditing] = useState<EditingRecord | null>(null);
 
   // 각 타입별 최신 값 추출
   const latestValues: Record<GrowthType, number | null> = {
@@ -157,26 +365,31 @@ export default function GrowthDetailPage() {
       value: record[selectedType] as number,
     }));
 
+  const closeForms = () => {
+    setIsAddingRecord(false);
+    setEditing(null);
+  };
+
   // 탭 변경 시 입력 폼 닫기
   const handleTabChange = (type: GrowthType) => {
     setSelectedType(type);
-    setIsAddingRecord(false);
-    setMeasuredAt(format(new Date(), "yyyy-MM-dd"));
+    closeForms();
   };
 
-  // 추가하기 버튼 클릭
+  // 추가와 수정은 동시에 열지 않는다
   const handleAddClick = () => {
+    setEditing(null);
     setIsAddingRecord(true);
-    setMeasuredAt(format(new Date(), "yyyy-MM-dd"));
   };
 
-  // 취소 버튼 클릭
-  const handleCancelClick = () => {
+  const handleRecordClick = (record: (typeof historyRecords)[number]) => {
     setIsAddingRecord(false);
-    setMeasuredAt(format(new Date(), "yyyy-MM-dd"));
+    setEditing({
+      recordId: record.id,
+      value: record.value,
+      measuredAt: record.measuredAt,
+    });
   };
-
-  const isToday = measuredAt === format(new Date(), "yyyy-MM-dd");
 
   return (
     <Content
@@ -230,9 +443,16 @@ export default function GrowthDetailPage() {
 
         {/* 히스토리 목록 */}
         <div className="flex-1 px-4 pb-8 overflow-y-auto">
-          <h3 className="text-sm font-medium text-muted-foreground mb-3">
-            측정 기록
-          </h3>
+          <div className="flex items-baseline justify-between mb-3">
+            <h3 className="text-sm font-medium text-muted-foreground">
+              측정 기록
+            </h3>
+            {historyRecords.length > 0 && (
+              <p className="text-xs text-muted-foreground">
+                기록을 누르면 수정할 수 있어요
+              </p>
+            )}
+          </div>
 
           {historyRecords.length === 0 && !isAddingRecord ? (
             <div className="text-center py-8 text-muted-foreground">
@@ -244,15 +464,29 @@ export default function GrowthDetailPage() {
           ) : (
             <div className="space-y-2">
               {historyRecords.map((record, index) => {
+                if (editing?.recordId === record.id) {
+                  return (
+                    <RecordForm
+                      key={`edit-${record.id}`}
+                      type={selectedType}
+                      childId={child.id}
+                      editing={editing}
+                      onClose={closeForms}
+                    />
+                  );
+                }
+
                 const prevRecord = historyRecords[index + 1];
                 const diff = prevRecord
                   ? record.value - prevRecord.value
                   : null;
 
                 return (
-                  <div
+                  <button
                     key={record.id}
-                    className="flex items-center justify-between p-4 bg-white rounded-xl border border-muted/20"
+                    type="button"
+                    onClick={() => handleRecordClick(record)}
+                    className="w-full flex items-center justify-between p-4 bg-white rounded-xl border border-muted/20 text-left active:bg-muted/5"
                   >
                     <div>
                       <p className="text-sm text-muted-foreground">
@@ -279,8 +513,9 @@ export default function GrowthDetailPage() {
                         {record.value}
                         {GROWTH_LABELS[selectedType].unit}
                       </span>
+                      <ChevronRight size={16} className="text-muted-foreground" />
                     </div>
-                  </div>
+                  </button>
                 );
               })}
             </div>
@@ -288,93 +523,14 @@ export default function GrowthDetailPage() {
 
           {/* 추가하기 입력 폼 */}
           {isAddingRecord && (
-            <div className="mt-4 p-4 bg-white rounded-xl border border-primary">
-              <div className="flex items-center justify-between mb-4">
-                <h4 className="font-medium">
-                  {GROWTH_LABELS[selectedType].label} 추가
-                </h4>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={handleCancelClick}
-                >
-                  <X size={20} />
-                </Button>
-              </div>
-
-              <Form
-                method="post"
-                onSubmit={() => {
-                  setTimeout(() => setIsAddingRecord(false), 100);
-                }}
-              >
-                <input type="hidden" name="intent" value="addSingleGrowth" />
-                <input type="hidden" name="childId" value={child.id} />
-                <input type="hidden" name="type" value={selectedType} />
-                <input type="hidden" name="measuredAt" value={measuredAt} />
-
-                {/* 측정일 */}
-                <div className="mb-4">
-                  <Label className="text-muted-foreground mb-2 block">
-                    측정일
-                  </Label>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      type="button"
-                      variant={isToday ? "default" : "ghost"}
-                      size="sm"
-                      onClick={() =>
-                        setMeasuredAt(format(new Date(), "yyyy-MM-dd"))
-                      }
-                      className="rounded-full"
-                    >
-                      오늘
-                    </Button>
-                    <div className="flex-1">
-                      <DatePicker
-                        value={measuredAt}
-                        onChange={setMeasuredAt}
-                        placeholder="다른 날짜"
-                        maxDate={new Date()}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* 측정값 */}
-                <div className="mb-4">
-                  <Label className="text-muted-foreground mb-2 block">
-                    {GROWTH_LABELS[selectedType].label}
-                  </Label>
-                  <div className="relative">
-                    <Input
-                      type="number"
-                      name="value"
-                      step="0.1"
-                      placeholder={GROWTH_LABELS[selectedType].placeholder}
-                      className={cn(
-                        "h-12 pr-12 rounded-xl text-right",
-                        "border-muted/30",
-                        "focus-visible:border-primary focus-visible:ring-0"
-                      )}
-                      autoFocus
-                    />
-                    <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
-                      {GROWTH_LABELS[selectedType].unit}
-                    </span>
-                  </div>
-                </div>
-
-                {/* 저장 버튼 */}
-                <Button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="w-full py-5 rounded-full"
-                >
-                  {isSubmitting ? "저장 중..." : "저장하기"}
-                </Button>
-              </Form>
+            <div className="mt-4">
+              <RecordForm
+                key={`add-${selectedType}`}
+                type={selectedType}
+                childId={child.id}
+                editing={null}
+                onClose={closeForms}
+              />
             </div>
           )}
 

@@ -303,6 +303,107 @@ export const deleteGrowthRecord = async (client: Client, recordId: string) => {
 };
 
 /**
+ * 성장 기록 한 줄에는 신장·체중·발·머리둘레가 함께 들어갈 수 있다 (자녀 화면 입력 시트는 한 번에 여러 값 저장).
+ * 상세 화면은 측정값 하나 단위로 보여주므로, 수정·삭제도 "그 값 하나"만 건드려야 같은 날 잰 다른 값이 보존된다.
+ */
+export type GrowthField = "height" | "weight" | "footSize" | "headCircumference";
+
+const GROWTH_COLUMN = {
+  height: "height",
+  weight: "weight",
+  footSize: "foot_size",
+  headCircumference: "head_circumference",
+} as const;
+
+const getOwnGrowthRow = async (
+  client: Client,
+  childId: string,
+  recordId: string
+) => {
+  const { data, error } = await client
+    .from("growth_records")
+    .select("*")
+    .eq("id", recordId)
+    .eq("child_id", childId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error("기록을 찾을 수 없어요.");
+  return data;
+};
+
+type GrowthUpdate = Tables["growth_records"]["Update"];
+
+/** 컬럼 하나만 바꾸는 update 객체 — 계산된 키는 타입이 string으로 넓어져서 여기서 좁힌다 */
+const setColumn = (field: GrowthField, value: number | null): GrowthUpdate =>
+  ({ [GROWTH_COLUMN[field]]: value, updated_at: new Date().toISOString() }) as GrowthUpdate;
+
+const hasOtherValues = (
+  row: Tables["growth_records"]["Row"],
+  field: GrowthField
+) =>
+  (Object.keys(GROWTH_COLUMN) as GrowthField[]).some(
+    (f) => f !== field && row[GROWTH_COLUMN[f]] !== null
+  );
+
+/**
+ * 측정값 하나 수정 (값·측정일)
+ * - 날짜가 그대로이거나 그 줄에 이 값만 있으면 → 그 줄을 고친다
+ * - 날짜를 바꿨는데 같은 줄에 다른 값이 있으면 → 새 날짜로 새 줄을 만들고 기존 줄에선 이 값만 비운다
+ *   (새 줄 먼저 만든다 — 중간에 실패해도 값이 사라지지 않고 최악이 중복)
+ */
+export const updateGrowthValue = async (
+  client: Client,
+  input: {
+    childId: string;
+    recordId: string;
+    field: GrowthField;
+    value: number;
+    measuredAt: string;
+  }
+) => {
+  const { childId, recordId, field, value, measuredAt } = input;
+  const row = await getOwnGrowthRow(client, childId, recordId);
+
+  if (row.measured_at === measuredAt || !hasOtherValues(row, field)) {
+    const { error } = await client
+      .from("growth_records")
+      .update({ ...setColumn(field, value), measured_at: measuredAt })
+      .eq("id", recordId);
+    if (error) throw error;
+    return;
+  }
+
+  await createGrowthRecord(client, { childId, measuredAt, [field]: value });
+  const { error } = await client
+    .from("growth_records")
+    .update(setColumn(field, null))
+    .eq("id", recordId);
+  if (error) throw error;
+};
+
+/**
+ * 측정값 하나 삭제 — 같은 줄에 다른 값이 남아 있으면 이 값만 비우고, 없으면 줄을 지운다
+ */
+export const deleteGrowthValue = async (
+  client: Client,
+  input: { childId: string; recordId: string; field: GrowthField }
+) => {
+  const { childId, recordId, field } = input;
+  const row = await getOwnGrowthRow(client, childId, recordId);
+
+  if (!hasOtherValues(row, field)) {
+    await deleteGrowthRecord(client, recordId);
+    return;
+  }
+
+  const { error } = await client
+    .from("growth_records")
+    .update(setColumn(field, null))
+    .eq("id", recordId);
+  if (error) throw error;
+};
+
+/**
  * 여러 성장 기록 한번에 추가 (자녀 등록 시 초기 데이터 입력용)
  */
 export const createGrowthRecordsBatch = async (
