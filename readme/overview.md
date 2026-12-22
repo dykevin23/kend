@@ -1,6 +1,6 @@
 # KEND 프로젝트 현재 상황 (Overview)
 
-> 최종 업데이트: 2026-12-15
+> 최종 업데이트: 2026-12-22
 > 프로젝트 현재 상태를 한눈에 보는 **단일 대시보드**. 개발 진행마다 갱신한다.
 > 완료 상세 → [changelog-kend.md](./changelog-kend.md) / 큰 계획 → [kend-roadmap-to-launch.md](./kend-roadmap-to-launch.md) / Phase 트래킹 → [kend-milestones.md](./kend-milestones.md)
 
@@ -12,25 +12,24 @@
 
 ---
 
-## 🚦 지금 상황 (2026-12-15)
+## 🚦 지금 상황 (2026-12-22)
 
-- 🟢 **iOS 출시 준비 — P0 kend 작업 완료**, 남은 P0는 앱 외부 링크 갇힘(native). 출시 체크리스트 웹 페이지로 추적: https://claude.ai/artifact/3UP9QGzyheD4uqKnyrNmQi
-- ✅ **12-15 운영 적용**: 약관·처리방침 DB 버전 관리 + 동의 기록 + 마케팅 수신 동의, 탈퇴 정리(카카오·네이버 연결 끊기·사진 삭제), 하자 반품 기한 3개월
-- ✅ **데이터 보호 묶음 A~D 모두 운영 완료** (RLS · 약관 동의 · 탈퇴 보관 · Storage)
-- 🟡 **약관 v1 대표 최종 확인** — 운영 전환 직전에(체크리스트 #39)
-- 🟡 **PostHog** — 이벤트 운영 반영, 구매 퍼널 테스트 대기
+- 🟢 **iOS 출시 준비 — P0 전부 완료, P1 개발 항목도 거의 완료.** 남은 일은 대부분 테스트·콘솔 작업. 출시 체크리스트: https://claude.ai/artifact/3UP9QGzyheD4uqKnyrNmQi
+- ✅ **12-16~12-22 운영 적용**: 결제 승인 무결성(#11) · 운영 알림(#9, seller 게시판) · 판매자 주문 단위 구매자 취소(#33) · 주문 조회 인덱스·결제 실패 안전망(#12) · 하단 여백 · 배너 5:2 · 당겨서 새로고침 캐시 수정. 운영 관리자 계정 지정
+- 🟢 **native**: 외부 링크 인앱 브라우저(#3)·Sentry(#19)까지 완료 → **운영 빌드(#28)만 남음**
+- 🟡 **출시 핵심 경로**: 운영 판매자·상품 등록 → 데모 계정·라이브 결제 검증 → 운영 빌드 → 제출. 운영에 판매자·상품이 아직 없음(기준 데이터는 dev와 동일)
+- 🟡 **판매자 오픈 준비(#41)**: seller 이미지 업로드 확인, 제공 환경(운영 + 상품 "준비" 상태 추천), 입점 계약 방식, 관리자 상품 관리·비밀번호 변경 여부
 - 🚨 iOS 심사: 07-29 appeal 승인(새 빌드 재제출 가능), **출시 준비 마친 뒤 제출**
 
 ---
 
 ## ✅ 최근 완료
 
-- 2026-12-15: **약관·처리방침 버전 관리 + 동의 기록 + 마케팅 수신 동의** — 로그인 시 동의 확인, 개정 시 바뀐 문서만 재동의, seller 약관 관리. dev 테스트 후 운영 ✅
-- 2026-12-15: **탈퇴 정리** — 카카오·네이버 연결 끊기, 프로필·자녀 사진 삭제, 안내 문구 ✅
-- 2026-12-15: **하자·오배송 반품 기한 3개월** + 구매확정 후 하자 수동 처리 절차 ✅
-- 2026-12-14: **결제 복귀 흐름** — 주문 완료 화면, 논리적 뒤로가기, native 스와이프(NAV_STATE) ✅
-- 2026-12-11: **리뷰 신고·사용자 차단 (Apple 1.2)** · Storage 정책 · 리뷰 수정·삭제 · 판매자 취소·자동취소 환불 ✅
-- 2026-12-10: **RLS 전체 적용** — 45개 테이블 ✅
+- 2026-12-22: **당겨서 새로고침 캐시 수정** — 스토어 목록 새로고침이 캐시만 돌려주던 버그 ✅
+- 2026-12-21: **배너 5:2** (seller 등록 안내 포함) · 운영 관리자 지정 · seller 상품·SKU 인덱스 ✅
+- 2026-12-17: **판매자 주문 단위 구매자 취소(#33)** · **운영 알림(#9)** · **주문 조회 인덱스 15개 + 결제 실패 안전망(#12)** · 하단 여백 정리 ✅
+- 2026-12-16: **결제 승인 무결성 + 결제 시도 기록(#11)** ✅
+- 2026-12-15: 약관 버전 관리·동의 기록·마케팅 동의 · 탈퇴 정리 · 하자 반품 3개월 ✅
 
 > 상세: [changelog-kend.md](./changelog-kend.md)
 
@@ -41,11 +40,12 @@
 | 항목 | 상태 |
 |------|------|
 | [posthog-analytics-plan](./active/posthog-analytics-plan.md) | 이벤트 운영 반영, 구매 퍼널 한 바퀴 테스트 대기 |
-| [environment-separation-plan](./active/environment-separation-plan.md) | E RLS 완료. 남은 것: F 라이브 결제 검증(void 포함) · G 운영 메일 SMTP |
+| [environment-separation-plan](./active/environment-separation-plan.md) | E RLS 완료. 남은 것: F 라이브 결제 검증 · G 운영 메일 SMTP(시점 미정) |
 | [push-notification-plan](./active/push-notification-plan.md) | iOS 운영 완료·권한 방식 변경 확인 ✅. Android(FCM)는 Android 출시 때 — 정리 후 archive 후보 |
 | [web-access-policy](./active/web-access-policy.md) | 2단계 PC·모바일 브라우저 차단(운영만) 미착수 |
-| [ops-post-confirm-defect-return](./core/ops-post-confirm-defect-return.md) | 구매확정 후 하자 반품 수동 처리 절차 — 자동화(앱 안 신청·정산 조정)는 출시 후 |
+| [ops-post-confirm-defect-return](./core/ops-post-confirm-defect-return.md) | 구매확정 후 하자 반품 수동 처리 절차 — 자동화는 출시 후 |
 | 교환(exchange) | 정책 미정 — `feature/exchange-policy`·seller `docs/exchange-flow-design-b6` 보존 |
+| #10 배송조회 오류 코드(seller) | 운영 배포, 실제 실패 발생 시 확인 |
 
 ---
 
@@ -53,12 +53,13 @@
 
 | 항목 | 우선순위 | 비고 |
 |------|---------|------|
-| 앱 외부 링크 갇힘 (native) | P0 | 결제·로그인 도메인만 앱 안에서, 나머지는 외부 브라우저 |
-| 반품·배송조회 실패 알림 · 남은 상품 구매자 취소(#33) · void + 결제 시도 기록 | P1 | seller: 배송조회 오류 코드 버그 |
-| 운영 설정 | P2 | 운영 DB 비밀번호 교체, `SWEETTRACKER_API_KEY`, Supabase Pro(백업), SMTP, Toss 사이트 URL |
-| 라이브 결제 검증 → 약관 v1 최종 확인 · 데모 계정·App Store Connect → 심사 제출 | P3·P4 | 지원 URL `kend.co.kr/support`, 첫 출시는 수동 출시 |
+| 판매자 오픈 준비(#41) → 운영 판매자·상품 등록 | 핵심 경로 | 출시 전엔 상품 상태 "준비"로 등록 |
+| 운영 설정 | P2 | 운영 DB 비밀번호 교체, `SWEETTRACKER_API_KEY`, Supabase Pro(백업), Toss 사이트 URL, (SMTP 시점 결정) |
+| 라이브 결제 검증 · 리젝 항목 재검증 · QA | P3 | 운영 상품 필요 |
+| 데모 계정 · 심사 노트 · App Store Connect · 약관 v1 대표 확인 → 운영 빌드 → 심사 제출 | P4 | 지원 URL `kend.co.kr/support`, 첫 출시는 수동 출시 |
 
-> 출시 후: Expo SDK 58(UIScene, ~2027-03 전), 앱 강제 업데이트, 크론 실패 알림, 가입 CAPTCHA, Android 출시(FCM 포함), 휴대폰 인증(`feature/phone-auth`), 구매확정 후 하자 반품 자동화
+> 결정 대기: 교환 기능 출시 전/후, 입점 계약(서면/앱 동의), 관리자 상품 관리, 메일 발송 시점, `dev.kend.co.kr`, 웹 접근 제한, 가상계좌
+> 출시 후: Expo SDK 58(UIScene, ~2027-03 전), 앱 강제 업데이트, 가입 CAPTCHA, Android 출시(FCM 포함), 휴대폰 인증(`feature/phone-auth`), 구매확정 후 하자 반품 자동화
 
 ---
 

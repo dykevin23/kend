@@ -30,6 +30,8 @@
 
 > **2026-12-15 갱신**: ✅ **P4-3 약관·처리방침 DB 버전 관리 + 동의 기록 + 마케팅 수신 동의** 운영 적용(로그인 시 동의 확인·개정 재동의, seller 약관 관리, v1 4종 — 대표 최종 확인은 운영 전환 전) / ✅ 탈퇴 정리(카카오·네이버 연결 끊기·사진 삭제) / ✅ 하자 반품 기한 3개월 / ✅ 결제 복귀 흐름(주문 완료 화면·논리적 뒤로가기, 12-14) → 데이터 보호 묶음 A~D 완료([archive](archive/launch-data-protection-plan.md))
 
+> **2026-12-22 갱신**: ✅ **P4-3 결제 승인 무결성(void·결제 시도 기록) · 운영 알림(seller 관리자 게시판) · 주문 조회 인덱스(P1-3 잔여) · 결제 실패 안전망** 운영 적용(12-16~17) — 09-14 이연 안전망 2건 해소 / ✅ 판매자 주문 단위 구매자 취소 / ✅ native Sentry(#19)·외부 링크(#3) → 운영 빌드만 남음 / 운영 관리자 지정, 남은 핵심: 1호 판매자 온보딩 → 라이브 결제 → 제출
+
 > **2026-12-11 갱신**: ✅ **P4-3 Storage 정책**(데이터 보호 D) · **판매자 취소·SLA 자동취소 Toss 환불 누락 수정** 운영 적용 / ✅ **리뷰 신고·사용자 차단(Apple 1.2 UGC)** 운영 적용 — P0-1 리젝 위험 1건 제거(seller 신고 관리 화면 운영 배포 대기) / ✅ 리뷰 수정·삭제·사진 확대, 자녀 사진 저장 오류(413)·사진 자동 압축, 주문 상세 취소 사유 / 출시 체크리스트를 웹 페이지로 추적(overview 링크)
 >
 > ⚠️ **스케줄**: 아래 "주요 마일스톤" 표의 Phase 종료일(5~9월)은 전부 지난 계획치. **상위 목표 = 연내 출시**는 유효, 내부 타겟(9월 말)은 Toss 심사 지연으로 10~12월 이연 가능. Phase별 Due 재산정은 대표님과 협의 필요 (미완료 액션).
@@ -158,11 +160,11 @@
 
 > 📌 **P1-3~P1-5는 코드 확인 결과 대부분 구현됨 (2026-06-18 정정).** 4/24 보드의 "미착수"는 오류. 남은 핵심은 **결제 플래그 해제 + Toss 키(EXT-3) + 실테스트**, 그리고 환불/취소 실행 로직.
 
-#### 🟡 P1-3. 주문 도메인 DB 설계 — **테이블·배치·RLS ✅ / 인덱스 ❌**
+#### ✅ P1-3. 주문 도메인 DB 설계 — **테이블·배치·RLS·인덱스 ✅**
 - **✅ 완료**: [orders/schema.ts](../app/features/orders/schema.ts)에 order_groups · payments · orders · order_items · deliveries · delivery_items + 상태 enum 전체, 마이그레이션 적용. 상태 머신 정의 포함
 - **✅ 배치**: `expire_pending_orders`(`payment_in_progress` → `failed` 미응답 정리) 구현 완료 + pg_cron 등록. 임계치 15분/주기 5분으로 튜닝됨 (2026-08, changelog 참고). *(구 "미구현" 기록은 stale였음, 2026-09-10 정정)*
 - **✅ RLS — 2026-12-10 전체 테이블 운영 적용 (P4-3)**. 이전 기록: 범위는 주문 도메인이 아니라 **DB 전체 ~33개 테이블**(kend/seller 공유). 실데이터 없어 긴급도 낮음. 정책 작성·테스트는 개발단계 선행(막판 금지)
-- **🟡 누락 — 인덱스**: user_id/status/created_at/tracking 등 조회 인덱스 미정의. → Phase 4 P4-3 "prod 최종 확인"에서 처리
+- **✅ 인덱스 — 2026-12-17 운영 적용**: 0046 주문·결제·배송·리뷰·문의 15개(조회 13종 EXPLAIN 확인) + seller 0016 `products(seller_id)`·`product_stock_keepings(product_id)`(12-21)
 
 #### ✅ P1-4. TossPayments 결제창 + 주문-결제 트랜잭션 — **E2E 검증 완료, 앱 결제흐름 보강까지**
 - **Due**: 2026-05-22 → 검증 2026-07-09
@@ -328,11 +330,11 @@
 #### 🟡 P4-3. 실운영 전환 체크리스트
 - **Due**: 2026-08-07
 - **선행**: EXT-5(실키) 완료  *(EXT-6 NICE는 Holding — 본인확인 불필요 방향)*
-- **진행 (2026-12-15)**: 실키 전환 ✅(운영 키 적용, 실결제 검증 전) · Supabase prod ✅ · 도메인/SSL ✅ · **RLS 전체 45개 테이블 운영 적용 ✅** · 탈퇴 시 거래기록 보관 ✅ · 주문 금액 서버 재계산 ✅ · **Storage 정책 ✅**(12-11) · **판매자 취소·SLA 자동취소 환불 ✅**(12-11) · **약관 DB 버전 관리·동의 기록·마케팅 수신 동의 ✅**(12-15) · 탈퇴 소셜 연결 끊기·사진 삭제 ✅(12-15) / 남은 것: 라이브 결제(void), 운영 SMTP, 약관 v1 대표 최종 확인
+- **진행 (2026-12-22)**: 결제 승인 무결성·결제 시도 기록·void ✅(12-16) · 운영 알림(ops_alerts) ✅(12-17) · 주문 조회 인덱스·결제 실패 안전망 ✅(12-17) · 운영 관리자 계정 ✅(12-21) · 실키 전환 ✅(운영 키 적용, 실결제 검증 전) · Supabase prod ✅ · 도메인/SSL ✅ · **RLS 전체 45개 테이블 운영 적용 ✅** · 탈퇴 시 거래기록 보관 ✅ · 주문 금액 서버 재계산 ✅ · **Storage 정책 ✅**(12-11) · **판매자 취소·SLA 자동취소 환불 ✅**(12-11) · **약관 DB 버전 관리·동의 기록·마케팅 수신 동의 ✅**(12-15) · 탈퇴 소셜 연결 끊기·사진 삭제 ✅(12-15) / 남은 것: 1호 판매자 온보딩(운영 판매자·상품 등록), 라이브 결제 검증, 운영 SMTP(시점 미정), 약관 v1 대표 최종 확인
 - **포함**: 실키 전환, ~~NICE 실서비스~~(Holding), Supabase prod 확인, 도메인/SSL, PostHog 프로덕션, 1호 판매자 온보딩, 차단 플래그 테스트, 무결성 쿼리, 약관 최신화, 결제 웹훅 처리 확인
   - ✅ **전체 테이블 RLS 적용·검증** — 2026-12-10 운영 적용 ([launch-data-protection-plan](archive/launch-data-protection-plan.md) 부록 A·B). 이전 메모: (~33개, kend/seller 공유 DB라 seller 조율 필요). 전수점검 쿼리는 [error-handling-roadmap](todo/kend-error-handling-roadmap.md) 1-5. **정책 작성은 이 단계 전 개발기간에 선행**(켜면 createOrder 등 깨지므로 테스트 버퍼 필수)
-  - **인덱스** (P1-3 잔여): 주문 조회 인덱스 정의·마이그레이션
-  - **결제-주문 무결성 안전망** (2026-09-14, kend-seller 재고버그 리포트 후속, 당장 아님 → 여기로 이연):
+  - ✅ **인덱스** (P1-3 잔여) — 2026-12-17 0046 운영 적용
+  - ✅ **결제-주문 무결성 안전망** (2026-09-14 이연 → 2026-12-16·17 완료: 1은 `expire_pending_orders` 5분 크론에 정리 단계 + WARNING 로그, 2는 `payment_attempts`(0044) + 승인 후 처리 실패 시 void·실패 시 운영 알림):
     1. `order_groups.status='failed'`인데 하위 `orders`가 `cancelled`로 안 넘어간 케이스를 15분 주기로 쓸어주는 보강 크론 — 지금은 알려진 3개 호출부(`failOrderGroup` 적용)만 막혀있고, 새 코드 경로가 같은 실수를 반복하면 3일 SLA 크론까지 재고가 묶임. `expire_pending_orders`와 같은 패턴, RPC 트랜잭션화까지 하면 더 견고(현재 `failOrderGroup`은 순차 update라 원자성 없음 — `applyCancellationToDb`와 동일한 기존 한계)
     2. 결제 실패/취소 시 `payments`가 아닌 별도 로그 테이블(예: `payment_attempt_logs`, `payment_key` nullable)에 시도 기록 적재 — CS 대응·실패율 분석용. confirm 실패로 Toss 승인은 됐는데 confirm 안 된 케이스는 로그만으론 부족, **Toss 취소(void) API 호출까지 필요** (`toss-payments.md` "라이브 전환 시 처리해야 할 사항"과 동일 계열, 실키 전환 시점에 같이)
 - **참고**: [tosspayments-review-checklist.md](tosspayments-review-checklist.md)
@@ -341,7 +343,7 @@
 #### 🟡 P4-4. UX 기술부채 (신설)
 > Phase 3(판매자 관리보완)과 별개. kend/native 공통 UX 부채. 출시 블로커 아니지만 출시 전 처리 권장.
 
-- **데이터 신선도 / 캐싱 정책** — `makeCachedClientLoader` 영구캐시가 "스토어 목록 stale" 버그 유발 확인. 헬퍼 삭제 + 전 라우트 항상 신선 + 뒤로가기 잔상은 렌더링 레이어 + 앱 포그라운드(30초/30분) revalidation. **5-Phase 로드맵 확정, 미착수** → [data-freshness-caching-policy.md](todo/data-freshness-caching-policy.md)
+- **데이터 신선도 / 캐싱 정책** — `makeCachedClientLoader` 영구캐시가 "스토어 목록 stale" 버그 유발 확인. 헬퍼 삭제 + 전 라우트 항상 신선 + 뒤로가기 잔상은 렌더링 레이어 + 앱 포그라운드(30초/30분) revalidation. **5-Phase 로드맵 확정, 미착수** → [data-freshness-caching-policy.md](todo/data-freshness-caching-policy.md). (2026-12-22) 임시 보완: 당겨서 새로고침이 현재 화면 캐시를 비우고 재조회 — 스토어 목록은 새로고침으로 최신화, 근본 정책(헬퍼 삭제·포그라운드 재검증)은 여전히 미착수
 - **결제 앱스킴 처리** (kend-native) — Toss/카드사가 `intent://`·`supertoss://` 등으로 리다이렉트할 때 `Linking.openURL` 처리. 현재 iOS 카드사 인증은 뜨나 Android 앱카드에서 필요할 수 있음. 미착수
 - (장기) React Query 전환 — [client-rendering-plan.md](todo/client-rendering-plan.md). 위 캐싱 로드맵 Phase 6 = 이 전환. 출시 후
 
@@ -404,4 +406,4 @@
 
 ---
 
-*최종 갱신: 2026-12-15 (약관 버전 관리·동의 기록·마케팅 수신 동의, 탈퇴 소셜 연결 끊기·사진 삭제, 하자 반품 기한 3개월, 결제 복귀 흐름)*
+*최종 갱신: 2026-12-22 (결제 승인 무결성·운영 알림·주문 인덱스·결제 실패 안전망·판매자 단위 구매자 취소, 배너 5:2·새로고침 캐시 보완)*
