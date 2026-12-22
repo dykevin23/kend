@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRevalidator } from "react-router";
 import { RotateCw } from "lucide-react";
 import { cn } from "~/lib/utils";
+import { invalidateClientCacheFor } from "~/lib/with-client-cache";
 
 const TRIGGER_DISTANCE = 64; // 이만큼 당기면 놓았을 때 새로고침
 const MAX_DISTANCE = 96;
@@ -62,6 +63,8 @@ export function usePullToRefresh(
         refreshingRef.current = true;
         setRefreshing(true);
         const startedAt = Date.now();
+        // 캐시 화면(스토어 목록 등)은 캐시를 먼저 비워야 실제로 새로 불러온다
+        invalidateClientCacheFor(window.location.pathname + window.location.search);
         Promise.resolve(revalidator.revalidate()).finally(() => {
           const wait = Math.max(0, MIN_SPIN_MS - (Date.now() - startedAt));
           setTimeout(() => {

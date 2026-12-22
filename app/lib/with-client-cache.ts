@@ -19,8 +19,20 @@ type CachedClientLoader<T> = ((
  * destructure export(`export const { loader, clientLoader } = ...`)는
  * React Router framework mode에서 막혀있어 별도 함수로 제공.
  */
+// 모든 캐시 장부 — 당겨서 새로고침이 "지금 화면" 캐시를 비울 수 있게 (어느 route의 캐시인지 몰라도 됨)
+const allCaches = new Set<Map<string, unknown>>();
+
+/**
+ * 주소(pathname + search) 하나의 캐시를 모든 route에서 비운다 — 당겨서 새로고침 전에 호출 (2026-12)
+ * 안 비우면 revalidate()가 clientLoader의 캐시를 그대로 돌려줘서 새 데이터를 못 가져온다
+ */
+export function invalidateClientCacheFor(key: string) {
+  for (const cache of allCaches) cache.delete(key);
+}
+
 export function makeCachedClientLoader<T>(): CachedClientLoader<T> {
   const cache = new Map<string, T>();
+  allCaches.add(cache as Map<string, unknown>);
   const fn = (async ({
     request,
     serverLoader,
