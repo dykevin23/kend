@@ -547,11 +547,14 @@ export default function ProductPage() {
               isActive={activeTab === "information"}
               onClick={handleTabClick("information")}
             />
-            <Tab
-              title="사이즈"
-              isActive={activeTab === "size"}
-              onClick={handleTabClick("size")}
-            />
+            {/* 사이즈표가 없는 상품은 탭도 숨김 (섹션과 함께 — 탭만 남으면 이동할 곳이 없음) */}
+            {product.sizeChartImages.length > 0 && (
+              <Tab
+                title="사이즈"
+                isActive={activeTab === "size"}
+                onClick={handleTabClick("size")}
+              />
+            )}
             <Tab
               title={`리뷰 ${reviews.length.toLocaleString()}`}
               isActive={activeTab === "review"}
@@ -582,11 +585,19 @@ export default function ProductPage() {
           </div>
           <Divider className="w-full" />
 
-          {/* 사이즈 섹션 */}
-          <div ref={sizeRef}>
-            <ProductSizeDescription />
-          </div>
-          <Divider className="w-full" />
+          {/* 사이즈 섹션 (사이즈표 없으면 렌더 안 함) */}
+          {product.sizeChartImages.length > 0 && (
+            <>
+              <div ref={sizeRef} className="w-full">
+                <ProductSizeDescription
+                  productName={product.name}
+                  images={product.sizeChartImages}
+                  showNotice={product.sizeNoticeVisible}
+                />
+              </div>
+              <Divider className="w-full" />
+            </>
+          )}
 
           {/* 상품평점 섹션 (리뷰 없으면 렌더 안 함) */}
           {ratingSummary.count > 0 && (

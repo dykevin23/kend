@@ -1449,6 +1449,7 @@ export type Database = {
           id: string
           maker: string
           product_id: string | null
+          size_notice_visible: boolean
           updated_at: string
         }
         ComputedFields: never
@@ -1458,6 +1459,7 @@ export type Database = {
           id?: string
           maker: string
           product_id?: string | null
+          size_notice_visible?: boolean
           updated_at?: string
         }
         Update: {
@@ -1466,6 +1468,7 @@ export type Database = {
           id?: string
           maker?: string
           product_id?: string | null
+          size_notice_visible?: boolean
           updated_at?: string
         }
         Relationships: [
@@ -1484,6 +1487,7 @@ export type Database = {
           id: string
           product_id: string | null
           sku_id: string | null
+          sort_order: number
           type: Database["public"]["Enums"]["image_type"]
           updated_at: string
           url: string
@@ -1494,6 +1498,7 @@ export type Database = {
           id?: string
           product_id?: string | null
           sku_id?: string | null
+          sort_order?: number
           type?: Database["public"]["Enums"]["image_type"]
           updated_at?: string
           url: string
@@ -1503,6 +1508,7 @@ export type Database = {
           id?: string
           product_id?: string | null
           sku_id?: string | null
+          sort_order?: number
           type?: Database["public"]["Enums"]["image_type"]
           updated_at?: string
           url?: string
@@ -2856,7 +2862,7 @@ export type Database = {
         | "delivered"
         | "returning"
       description_type: "IMAGE" | "HTML"
-      image_type: "MAIN" | "ADDITIONAL"
+      image_type: "MAIN" | "ADDITIONAL" | "SIZE_CHART"
       inquiry_category: "DELIVERY" | "PRODUCT" | "PAYMENT" | "ETC"
       inquiry_status: "pending" | "answered"
       island_delivery_type: "AVAILABLE" | "UNAVAILABLE"
@@ -3108,7 +3114,7 @@ export const Constants = {
         "returning",
       ],
       description_type: ["IMAGE", "HTML"],
-      image_type: ["MAIN", "ADDITIONAL"],
+      image_type: ["MAIN", "ADDITIONAL", "SIZE_CHART"],
       inquiry_category: ["DELIVERY", "PRODUCT", "PAYMENT", "ETC"],
       inquiry_status: ["pending", "answered"],
       island_delivery_type: ["AVAILABLE", "UNAVAILABLE"],

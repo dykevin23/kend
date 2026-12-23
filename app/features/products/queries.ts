@@ -72,7 +72,9 @@ export const getProductByCode = async (client: Client, productCode: string) => {
       product_images!product_images_product_id_products_id_fk (
         id,
         url,
-        type
+        type,
+        sort_order,
+        created_at
       ),
       product_stock_keepings!product_stock_keepings_product_id_products_id_fk (
         id,
@@ -91,7 +93,8 @@ export const getProductByCode = async (client: Client, productCode: string) => {
       product_details!product_details_product_id_products_id_fk (
         id,
         brand,
-        maker
+        maker,
+        size_notice_visible
       ),
       product_deliveries!product_deliveries_product_id_products_id_fk (
         shipping_fee_type,
@@ -118,11 +121,21 @@ export const getProductByCode = async (client: Client, productCode: string) => {
     });
   }
 
-  // 이미지 분류
+  // 이미지 분류 — 같은 type 안에서는 seller가 저장한 화면 순서(sort_order)대로.
+  // sort_order가 같으면(0018 이전 저장분은 전부 0) created_at으로 보조 정렬.
+  const byDisplayOrder = (
+    a: { sort_order: number; created_at: string },
+    b: { sort_order: number; created_at: string }
+  ) => a.sort_order - b.sort_order || a.created_at.localeCompare(b.created_at);
   const mainImage = data.product_images.find((img) => img.type === "MAIN");
-  const additionalImages = data.product_images.filter(
-    (img) => img.type === "ADDITIONAL"
-  );
+  const additionalImages = data.product_images
+    .filter((img) => img.type === "ADDITIONAL")
+    .sort(byDisplayOrder);
+  // 사이즈표 이미지 (패션 도메인만, 선택 입력 — 없으면 상세에서 사이즈 탭/섹션 숨김)
+  const sizeChartImages = data.product_images
+    .filter((img) => img.type === "SIZE_CHART")
+    .sort(byDisplayOrder)
+    .map((img) => img.url);
   const allImages = mainImage
     ? [mainImage, ...additionalImages]
     : additionalImages;
@@ -205,6 +218,10 @@ export const getProductByCode = async (client: Client, productCode: string) => {
       })),
     // 상세 설명 이미지
     descriptionImages,
+    // 사이즈표 이미지 (url, 표시 순서)
+    sizeChartImages,
+    // 사이즈표 아래 기본 안내 문구 표시 여부 (seller 상품별 설정, 행 없으면 DB 기본값과 같은 true)
+    sizeNoticeVisible: productDetail?.size_notice_visible ?? true,
     // 브랜드/제조사
     brand: productDetail?.brand ?? null,
     maker: productDetail?.maker ?? null,
